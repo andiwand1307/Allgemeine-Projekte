@@ -37,7 +37,8 @@ python3 20261128_twinkly_kerzenlicht.py --dry-run --leds 400 --preview kerze.npz
 
 Optionen: `--name`, `--min` (minimale Helligkeit, Default 0.65), `--fps` (Default 12), `--seconds`
 (Default 40), `--seed`, `--preview PATH` (.npz mit `frames` (frames, leds, 4) uint8 WRGB und `fps`),
-`--gif PATH`, `--dry-run`, `--leds N` (nur für `--dry-run`), `--keep-brightness`.
+`--gif PATH`, `--dry-run`, `--leds N` (nur für `--dry-run`), `--keep-brightness`,
+`--farbe W,R,G,B` (Basisfarbe, Default `BASE_WRGB`), `--out PATH` (mit `--dry-run`: Roh-Movie als .bin).
 
 ## Hinweise
 
@@ -52,3 +53,23 @@ Optionen: `--name`, `--min` (minimale Helligkeit, Default 0.65), `--fps` (Defaul
 - Wenn der Movie mit dem gleichen Namen schon existiert, wird er nicht überschrieben, sondern ein
   zweiter angelegt. Den alten in der App löschen.
 - Zurück zu einem anderen Effekt: einfach in der Twinkly-App oder in Home Assistant umschalten.
+
+## Farbvarianten und Mehrfach-Upload
+
+Mit `--stil lebendig --seed 42 --farbe ...` entstehen Varianten mit gleichem Flackern, nur anderer Farbe:
+
+```bash
+python3 20261128_twinkly_kerzenlicht.py --dry-run --stil lebendig --seed 42 --farbe 0,255,140,0 --out 20261128_twinkly_kerze_bernstein.bin
+```
+
+Fertig im Ordner: `20261128_twinkly_kerze_rot.bin` (0,255,0,0), `..._bernstein.bin` (0,255,140,0),
+`..._orange.bin` (0,255,80,0) sowie die bestehende `20261128_twinkly_kerzenlicht_lebendig_szene.bin`.
+
+`20261128_twinkly_kerzen_upload.ps1` (Windows PowerShell, kein Python) löscht nach Rückfrage (`ja`) **alle**
+Szenen auf der Kette und lädt vier hoch: *Kerzenschein*, *Kerze Rot*, *Kerze Bernstein*, *Kerze Orange*.
+Danach läuft *Kerzenschein* bei 100 % Helligkeit. Bei Token-Fehlern (401, z.B. durch Home Assistant) loggt
+es sich neu ein und wiederholt die Anfrage.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\20261128_twinkly_kerzen_upload.ps1 -HostName 192.168.178.50
+```

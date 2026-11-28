@@ -316,9 +316,13 @@ def plan_frames(fps: float, seconds: float, limit: int | None) -> int:
 
 
 def build(frames: int, leds: int, fps: float, min_factor: float, seed: int | None, rgbw: bool,
-          style: str = "ruhig"):
+          style: str = "ruhig", base_wrgb: tuple[int, ...] | None = None):
+    """base_wrgb ueberschreibt BASE_WRGB (Reihenfolge W,R,G,B); bei RGB-Geraeten wird R,G,B daraus genommen."""
     factors = generate_factors(frames, leds, fps, min_factor, seed, style)
-    base = BASE_WRGB if rgbw else BASE_RGB
+    if rgbw:
+        base = base_wrgb if base_wrgb is not None else BASE_WRGB
+    else:
+        base = base_wrgb[1:] if base_wrgb is not None else BASE_RGB
     pixels = factors_to_frames(factors, base)
     return factors, pixels
 
@@ -373,7 +377,7 @@ def upload_movie(args) -> None:
     print(f"Freie Frames laut Geraet: {limit if limit is not None else 'unbekannt'}")
     frames = plan_frames(fps, args.seconds, limit)
 
-    factors, pixels = build(frames, leds, fps, args.min, args.seed, rgbw, args.stil)
+    factors, pixels = build(frames, leds, fps, args.min, args.seed, rgbw, args.stil, args.farbe)
     write_previews(args, factors, pixels, rgbw, fps)
     payload = frames_to_bytes(pixels, rgbw)
     assert len(payload) == frames * leds * bpl
@@ -432,6 +436,16 @@ def show_info(args) -> None:
         print(f"  ({e})")
 
 
+def _parse_farbe(text: str) -> tuple[int, int, int, int]:
+    try:
+        v = tuple(int(x) for x in text.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError("--farbe erwartet vier ganze Zahlen: W,R,G,B")
+    if len(v) != 4 or not all(0 <= x <= 255 for x in v):
+        raise argparse.ArgumentTypeError("--farbe erwartet genau vier Werte 0..255: W,R,G,B")
+    return v
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         description="Ruhiges Kerzenlicht-Movie fuer Twinkly erzeugen und hochladen.")
@@ -447,6 +461,10 @@ def parse_args(argv=None):
     p.add_argument("--seconds", type=float, default=DEFAULT_SECONDS,
                    help=f"Loop-Dauer in s (Default {DEFAULT_SECONDS:g}; wird ggf. an Speicher angepasst)")
     p.add_argument("--seed", type=int, default=None, help="Zufalls-Seed (reproduzierbar)")
+    p.add_argument("--farbe", metavar="W,R,G,B", type=_parse_farbe, default=None,
+                   help="Basisfarbe als vier Kanalwerte 0..255 in Reihenfolge W,R,G,B "
+                        "(Default: BASE_WRGB, z.B. rot = 0,255,0,0)")
+    p.add_argument("--out", metavar="PATH", help="mit --dry-run: Roh-Movie (.bin, W,R,G,B je LED) schreiben")
     p.add_argument("--preview", metavar="PATH", help=".npz mit frames (frames, leds, 4) uint8 WRGB + fps")
     p.add_argument("--gif", metavar="PATH", help="GIF-Vorschau schreiben (erste 100 LEDs, braucht pillow)")
     p.add_argument("--dry-run", "--preview-only", dest="dry_run", action="store_true",
@@ -474,12 +492,17 @@ def main(argv=None) -> int:
         if args.dry_run:
             frames = plan_frames(args.fps, args.seconds, None)
             t0 = time.time()
-            factors, pixels = build(frames, args.leds, args.fps, args.min, args.seed, rgbw=True, style=args.stil)
+            factors, pixels = build(frames, args.leds, args.fps, args.min, args.seed, rgbw=True,
+                                    style=args.stil, base_wrgb=args.farbe)
             print(f"Erzeugt: {frames} Frames x {args.leds} LEDs @ {args.fps} fps "
                   f"({frames / args.fps:.1f} s) in {time.time() - t0:.1f} s; "
                   f"Helligkeit min {factors.min():.3f} / Mittel {factors.mean():.3f}; "
                   f"{frames * args.leds * 4} Bytes.")
             write_previews(args, factors, pixels, True, args.fps)
+            if args.out:
+                with open(args.out, "wb") as fh:
+                    fh.write(frames_to_bytes(pixels, True))
+                print(f"Bin gespeichert: {args.out}")
         elif args.info:
             show_info(args)
         else:
