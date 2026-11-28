@@ -48,11 +48,17 @@ Write-Host ("Vorhandene Szenen: " + (($m.movies | ForEach-Object { $_.name }) -j
 if ($m.movies | Where-Object { $_.name -eq $Name }) { throw "Es gibt schon eine Szene '$Name'. Abbruch, nichts geaendert." }
 if ($null -ne $m.available_frames -and $m.available_frames -lt $Frames) { throw "Nur $($m.available_frames) freie Frames, brauche $Frames. Abbruch, nichts geaendert." }
 
+if ($Name.Length -gt 15) { throw "Name '$Name' ist zu lang (max. 15 Zeichen). Abbruch, nichts geaendert." }
 PostJson "/led/mode" @{ mode = "off" } $hdr | Out-Null
+try {
 $uid = ([guid]::NewGuid().ToString()).ToUpper()
 $new = PostJson "/movies/new" ([ordered]@{ name = $Name; unique_id = $uid; descriptor_type = "rgbw_raw"; leds_per_frame = $Leds; frames_number = $Frames; fps = $Fps }) $hdr
 Write-Host "Lade $($data.Length) Bytes hoch ..."
 $up = Check (Invoke-RestMethod -Method Post -Uri "$base/movies/full" -Headers $hdr -ContentType "application/octet-stream" -Body $data -TimeoutSec 120) "/movies/full"
+} catch {
+    try { PostJson "/led/mode" @{ mode = "movie" } $hdr | Out-Null } catch {}
+    throw "Upload fehlgeschlagen, Kette laeuft wieder mit der vorherigen Szene. ($($_.Exception.Message) $($_.ErrorDetails.Message))"
+}
 
 $id = $new.id
 if ($null -eq $id) {
