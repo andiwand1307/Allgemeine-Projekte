@@ -73,6 +73,17 @@ DEFAULT_NAME = "Kerzenlicht"
 # 0.6/s bei 12 fps = 0.05 pro Frame.
 MAX_RATE_PER_SECOND = 0.6
 
+# Flacker-Stile. "ruhig" = erste Version, "lebendig" = haeufigere, schnellere,
+# etwas tiefere Dips (Farbe bleibt gleich, nur Helligkeit).
+STYLES = {
+    "ruhig": dict(soft_every=7.0, soft_dur=(0.3, 1.5), soft_depth=(0.25, 0.55),
+                  deep_every=45.0, deep_dur=(1.0, 2.0), deep_depth=(0.75, 1.0),
+                  shimmer=0.08, shimmer_sigma_s=0.6, max_rate=0.6, min=0.65),
+    "lebendig": dict(soft_every=2.5, soft_dur=(0.2, 0.9), soft_depth=(0.3, 0.7),
+                     deep_every=15.0, deep_dur=(0.6, 1.4), deep_depth=(0.7, 1.0),
+                     shimmer=0.15, shimmer_sigma_s=0.3, max_rate=1.8, min=0.55),
+}
+
 OK = 1000  # Twinkly-Erfolgscode
 
 
@@ -106,7 +117,7 @@ def _add_dip(dip: np.ndarray, led: int, center: float, length: float, depth: flo
 
 
 def generate_factors(frames: int, leds: int, fps: float, min_factor: float = DEFAULT_MIN,
-                     seed: int | None = None) -> np.ndarray:
+                     seed: int | None = None, style: str = "ruhig") -> np.ndarray:
     """Helligkeitsfaktoren f[frame, led] in [min_factor, 1.0], periodisch ueber frames."""
     if frames < 2:
         raise ValueError("Mindestens 2 Frames noetig")
@@ -114,7 +125,8 @@ def generate_factors(frames: int, leds: int, fps: float, min_factor: float = DEF
         raise ValueError("--min muss in [0, 1) liegen")
     rng = np.random.default_rng(seed)
     span = 1.0 - min_factor               # verfuegbarer Hub nach unten
-    max_step = MAX_RATE_PER_SECOND / fps  # erlaubte Aenderung pro Frame
+    st = STYLES[style]
+    max_step = st["max_rate"] / fps  # erlaubte Aenderung pro Frame
     seconds = frames / fps
 
     # D = normierte "Dunkelheit" in [0,1]; f = 1 - span * D
@@ -122,11 +134,11 @@ def generate_factors(frames: int, leds: int, fps: float, min_factor: float = DEF
 
     for led in range(leds):
         # sanfte Dips: im Mittel alle ~7 s einer
-        n_soft = rng.poisson(seconds / 7.0)
+        n_soft = rng.poisson(seconds / st["soft_every"])
         # seltene, etwas tiefere Dips: im Mittel alle ~45 s einer
-        n_deep = rng.poisson(seconds / 45.0)
-        events = [(rng.uniform(0.3, 1.5), rng.uniform(0.25, 0.55)) for _ in range(n_soft)]
-        events += [(rng.uniform(1.0, 2.0), rng.uniform(0.75, 1.0)) for _ in range(n_deep)]
+        n_deep = rng.poisson(seconds / st["deep_every"])
+        events = [(rng.uniform(*st["soft_dur"]), rng.uniform(*st["soft_depth"])) for _ in range(n_soft)]
+        events += [(rng.uniform(*st["deep_dur"]), rng.uniform(*st["deep_depth"])) for _ in range(n_deep)]
         for dur_s, depth in events:
             length = dur_s * fps
             # Mindestlaenge, damit die Flanke die max. Rate nicht ueberschreitet:
@@ -136,9 +148,9 @@ def generate_factors(frames: int, leds: int, fps: float, min_factor: float = DEF
             _add_dip(dip, led, rng.uniform(0, frames), length, depth)
 
     # leichtes, langsames "Atmen" (nur nach unten, max ~8 % des Hubs)
-    shimmer = _circular_smooth(rng.standard_normal((frames, leds)), 0.6 * fps)
+    shimmer = _circular_smooth(rng.standard_normal((frames, leds)), st["shimmer_sigma_s"] * fps)
     shimmer /= shimmer.std(axis=0, keepdims=True) + 1e-12
-    shimmer = 0.08 * (0.5 + 0.5 * np.tanh(shimmer - 0.5))
+    shimmer = st["shimmer"] * (0.5 + 0.5 * np.tanh(shimmer - 0.5))
     dark = 1.0 - (1.0 - dip) * (1.0 - shimmer)
 
     # Feinglaettung (zirkulaer) gegen Restkanten
@@ -303,8 +315,9 @@ def plan_frames(fps: float, seconds: float, limit: int | None) -> int:
     return frames
 
 
-def build(frames: int, leds: int, fps: float, min_factor: float, seed: int | None, rgbw: bool):
-    factors = generate_factors(frames, leds, fps, min_factor, seed)
+def build(frames: int, leds: int, fps: float, min_factor: float, seed: int | None, rgbw: bool,
+          style: str = "ruhig"):
+    factors = generate_factors(frames, leds, fps, min_factor, seed, style)
     base = BASE_WRGB if rgbw else BASE_RGB
     pixels = factors_to_frames(factors, base)
     return factors, pixels
@@ -360,7 +373,7 @@ def upload_movie(args) -> None:
     print(f"Freie Frames laut Geraet: {limit if limit is not None else 'unbekannt'}")
     frames = plan_frames(fps, args.seconds, limit)
 
-    factors, pixels = build(frames, leds, fps, args.min, args.seed, rgbw)
+    factors, pixels = build(frames, leds, fps, args.min, args.seed, rgbw, args.stil)
     write_previews(args, factors, pixels, rgbw, fps)
     payload = frames_to_bytes(pixels, rgbw)
     assert len(payload) == frames * leds * bpl
@@ -425,7 +438,9 @@ def parse_args(argv=None):
     p.add_argument("--host", help="IP oder Hostname der Twinkly (z.B. 192.168.178.50 oder "
                                   "twinkly-25ade1.fritz.box)")
     p.add_argument("--name", default=DEFAULT_NAME, help=f"Movie-Name (Default {DEFAULT_NAME!r})")
-    p.add_argument("--min", type=float, default=DEFAULT_MIN,
+    p.add_argument("--stil", choices=sorted(STYLES), default="ruhig",
+                   help="Flacker-Stil: ruhig (Default) oder lebendig")
+    p.add_argument("--min", type=float, default=None,
                    help=f"minimale Helligkeit 0..1 (Default {DEFAULT_MIN}); kleinere Werte "
                         f"verfaelschen durch 8-Bit-Rundung leicht den Farbton")
     p.add_argument("--fps", type=int, default=DEFAULT_FPS, help=f"Frames/s (Default {DEFAULT_FPS})")
@@ -444,6 +459,8 @@ def parse_args(argv=None):
     a = p.parse_args(argv)
     if not a.dry_run and not a.host:
         p.error("--host ist noetig (ausser bei --dry-run)")
+    if a.min is None:
+        a.min = STYLES[a.stil]["min"]
     if not 0.0 <= a.min < 1.0:
         p.error("--min muss zwischen 0 und 1 liegen")
     if a.fps < 1 or a.seconds <= 0:
@@ -457,7 +474,7 @@ def main(argv=None) -> int:
         if args.dry_run:
             frames = plan_frames(args.fps, args.seconds, None)
             t0 = time.time()
-            factors, pixels = build(frames, args.leds, args.fps, args.min, args.seed, rgbw=True)
+            factors, pixels = build(frames, args.leds, args.fps, args.min, args.seed, rgbw=True, style=args.stil)
             print(f"Erzeugt: {frames} Frames x {args.leds} LEDs @ {args.fps} fps "
                   f"({frames / args.fps:.1f} s) in {time.time() - t0:.1f} s; "
                   f"Helligkeit min {factors.min():.3f} / Mittel {factors.mean():.3f}; "
