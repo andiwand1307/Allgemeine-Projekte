@@ -10,16 +10,19 @@ import numpy as np
 
 LEDS = 400
 FPS = 12
-PASSES = 3
-FRAMES_PER_PASS = 24            # 2.0 s
-FRAMES = PASSES * FRAMES_PER_PASS   # 72
-WIDTH = 60.0                    # Bandbreite in LEDs (Raised-Cosine)
+import sys
+LANGSAM = "--langsam" in sys.argv
+PASSES = 4 if LANGSAM else 3
+FRAMES_PER_PASS = 48 if LANGSAM else 24     # 4.0 s bzw. 2.0 s pro Durchlauf
+FRAMES = PASSES * FRAMES_PER_PASS            # 192 bzw. 72
+WIDTH = 80.0 if LANGSAM else 60.0            # Bandbreite in LEDs (Raised-Cosine)
 BG = np.round(np.array([255, 60, 20, 0]) * 0.20)   # WRGB Hintergrund
 RED = np.array([0, 255, 0, 0], dtype=float)         # WRGB Band
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BIN = os.path.join(HERE, "20261129_twinkly_laola_rot.bin")
-GIF = os.path.join(HERE, "20261129_twinkly_laola_vorschau.gif")
+_SUF = "_langsam" if LANGSAM else ""
+BIN = os.path.join(HERE, "20261129_twinkly_laola_rot%s.bin" % _SUF)
+GIF = os.path.join(HERE, "20261129_twinkly_laola%s_vorschau.gif" % _SUF)
 
 
 def make_frames() -> np.ndarray:
@@ -36,7 +39,7 @@ def make_frames() -> np.ndarray:
         p = np.where(d < half, 0.5 * (1 + np.cos(np.pi * d / half)), 0.0)[:, None]
         one[k] = BG[None, :] * (1 - p) + RED[None, :] * p
     frames = np.tile(one, (PASSES, 1, 1))
-    return np.clip(np.round(frames), 0, 255).astype(np.uint8)   # (72, 400, WRGB)
+    return np.clip(np.round(frames), 0, 255).astype(np.uint8)   # (FRAMES, 400, WRGB)
 
 
 def to_bytes(frames_wrgb: np.ndarray) -> bytes:
@@ -75,7 +78,7 @@ def main() -> None:
         fh.write(data)
     size = os.path.getsize(BIN)
     expected = FRAMES * LEDS * 4
-    assert size == expected == 115200, (size, expected)
+    assert size == expected, (size, expected)
     gif_ok = save_gif(frames)
     peak = frames[:, :, 1].max(axis=1)
     print(f"Laola Rot: {FRAMES} Frames, {LEDS} LEDs, {FPS} fps ({FRAMES / FPS:.1f} s), "
