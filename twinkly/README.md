@@ -98,3 +98,15 @@ Dateien: `20261129_twinkly_*_langsam.bin`. Hochladen: `... -File .\20261128_twin
 ### Stil "sehr_langsam" (29.11.)
 Wie "kraeftig_langsam" (bis 25 %), aber noch seltener und langsamer: ca. 14 Flacker-Momente pro LED und Minute, typische Dauer 0,75 s.
 Dateien: `20261129_twinkly_*_sehrlangsam.bin`. Hochladen: `... -File .\20261128_twinkly_kerzen_upload.ps1 -Stil sehrlangsam`
+
+## Laola Rot (Zusatz-Szene)
+
+`python3 -B 20261129_twinkly_laola.py` erzeugt `20261129_twinkly_laola_rot.bin` (72 Frames, 3 Durchgaenge
+a 2 s, rotes Band ~60 LEDs von LED 0 bis 399, dunkles warmes Weiss als Hintergrund) und eine Vorschau-GIF.
+Hochladen ohne etwas zu loeschen (die Kerzen-Szenen bleiben):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\20261129_twinkly_laola_upload.ps1
+```
+
+Existiert "Laola Rot" schon, passiert nichts. Vorherige Szene und LED-Modus werden danach wiederhergestellt.
