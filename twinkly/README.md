@@ -73,3 +73,20 @@ es sich neu ein und wiederholt die Anfrage.
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\20261128_twinkly_kerzen_upload.ps1 -HostName 192.168.178.50
 ```
+
+## Stil "kraeftig" (Kerze im Luftzug)
+
+`--stil kraeftig` ist deutlich sichtbarer als `lebendig`: meist volle Helligkeit, dazu kurze scharfe
+Zuckungen (ca. alle 1,25 s je LED, 0,15-0,3 s, bis f ca. 0.35-0.6), mittlere Dips (ca. alle 4 s, bis ca. 0.3-0.5)
+und seltene tiefe Dips (ca. alle 17 s, bis 0.25). Min 0.25, Mittel ca. 0.86. Die Farbe bleibt konstant
+(nur Helligkeit). Bei Warmweiß rundet der kleine G-Kanal (20) bei f=0.25 auf 5, das Verhältnis driftet dort
+um bis zu etwa 10 %; reine Rot-/Amber-/Orange-Varianten sind davon kaum betroffen.
+
+```bash
+python3 20261128_twinkly_kerzenlicht.py --dry-run --stil kraeftig --seed 42 --out 20261129_twinkly_kerzenschein_kraeftig.bin
+```
+
+Fertig: `20261129_twinkly_kerzenschein_kraeftig.bin`, `..._kerze_rot_kraeftig.bin`, `..._kerze_bernstein_kraeftig.bin`,
+`..._kerze_orange_kraeftig.bin`; Vergleich alt/neu: `20261129_twinkly_kerzen_vergleich.gif`.
+Upload dieser Variante: `powershell -ExecutionPolicy Bypass -File .\20261128_twinkly_kerzen_upload.ps1 -Stil kraeftig`
+(Default `-Stil lebendig` lädt wie bisher die 20261128-Dateien).

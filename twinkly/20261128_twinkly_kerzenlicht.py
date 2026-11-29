@@ -82,6 +82,15 @@ STYLES = {
     "lebendig": dict(soft_every=2.5, soft_dur=(0.2, 0.9), soft_depth=(0.3, 0.7),
                      deep_every=15.0, deep_dur=(0.6, 1.4), deep_depth=(0.7, 1.0),
                      shimmer=0.15, shimmer_sigma_s=0.3, max_rate=1.8, min=0.55),
+    # "kraeftig" = Kerze im Luftzug: meist volle Helligkeit, aber deutlich sichtbar:
+    # haeufige kurze scharfe Zuckungen (flick_*), mittlere und seltene tiefe Dips.
+    # Kurze Events duerfen schneller sein als die Min-Laenge-Regel (short_events=True),
+    # Endglaettung nur leicht (smooth_sigma_frames), damit Zuckungen nicht verschmieren.
+    "kraeftig": dict(flick_every=1.25, flick_dur=(0.15, 0.3), flick_depth=(0.72, 1.0),
+                     soft_every=4.0, soft_dur=(0.4, 1.0), soft_depth=(0.65, 0.95),
+                     deep_every=17.0, deep_dur=(0.6, 1.4), deep_depth=(0.95, 1.0),
+                     shimmer=0.05, shimmer_sigma_s=0.3, max_rate=8.0, min=0.25,
+                     short_events=True, smooth_sigma_frames=0.45),
 }
 
 OK = 1000  # Twinkly-Erfolgscode
@@ -139,12 +148,23 @@ def generate_factors(frames: int, leds: int, fps: float, min_factor: float = DEF
         n_deep = rng.poisson(seconds / st["deep_every"])
         events = [(rng.uniform(*st["soft_dur"]), rng.uniform(*st["soft_depth"])) for _ in range(n_soft)]
         events += [(rng.uniform(*st["deep_dur"]), rng.uniform(*st["deep_depth"])) for _ in range(n_deep)]
+        if "flick_every" in st:  # nur Stile mit kurzen Zuckungen (aendert ruhig/lebendig nicht)
+            n_flick = rng.poisson(seconds / st["flick_every"])
+            for _ in range(n_flick):
+                dur_s, depth = rng.uniform(*st["flick_dur"]), rng.uniform(*st["flick_depth"])
+                length = max(dur_s * fps, 3.0)
+                # Zentrum auf ganzen Frame: Spitze wird sicher getroffen
+                _add_dip(dip, led, float(rng.integers(0, frames)), length, depth)
         for dur_s, depth in events:
             length = dur_s * fps
             # Mindestlaenge, damit die Flanke die max. Rate nicht ueberschreitet:
             # max. Steigung eines raised cosine = A*pi/L
             amp = span * depth
-            length = max(length, amp * math.pi / (0.8 * max_step), 3.0)
+            if st.get("short_events"):
+                # Stil mit eigener (hoher) max_rate: nur Slew-Limiter sichert die Rate
+                length = max(length, 3.0)
+            else:
+                length = max(length, amp * math.pi / (0.8 * max_step), 3.0)
             _add_dip(dip, led, rng.uniform(0, frames), length, depth)
 
     # leichtes, langsames "Atmen" (nur nach unten, max ~8 % des Hubs)
@@ -154,7 +174,7 @@ def generate_factors(frames: int, leds: int, fps: float, min_factor: float = DEF
     dark = 1.0 - (1.0 - dip) * (1.0 - shimmer)
 
     # Feinglaettung (zirkulaer) gegen Restkanten
-    dark = _circular_smooth(dark, 1.0)
+    dark = _circular_smooth(dark, st.get("smooth_sigma_frames", 1.0))
     f = 1.0 - span * np.clip(dark, 0.0, 1.0)
 
     # Sicherheitsnetz: zirkulaerer Slew-Limiter (mehrere Durchlaeufe vor/zurueck)
@@ -453,7 +473,7 @@ def parse_args(argv=None):
                                   "twinkly-25ade1.fritz.box)")
     p.add_argument("--name", default=DEFAULT_NAME, help=f"Movie-Name (Default {DEFAULT_NAME!r})")
     p.add_argument("--stil", choices=sorted(STYLES), default="ruhig",
-                   help="Flacker-Stil: ruhig (Default) oder lebendig")
+                   help="Flacker-Stil: ruhig (Default), lebendig oder kraeftig (Kerze im Luftzug)")
     p.add_argument("--min", type=float, default=None,
                    help=f"minimale Helligkeit 0..1 (Default {DEFAULT_MIN}); kleinere Werte "
                         f"verfaelschen durch 8-Bit-Rundung leicht den Farbton")
