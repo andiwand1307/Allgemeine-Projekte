@@ -90,3 +90,7 @@ Fertig: `20261129_twinkly_kerzenschein_kraeftig.bin`, `..._kerze_rot_kraeftig.bi
 `..._kerze_orange_kraeftig.bin`; Vergleich alt/neu: `20261129_twinkly_kerzen_vergleich.gif`.
 Upload dieser Variante: `powershell -ExecutionPolicy Bypass -File .\20261128_twinkly_kerzen_upload.ps1 -Stil kraeftig`
 (Default `-Stil lebendig` lädt wie bisher die 20261128-Dateien).
+
+### Stil "kraeftig_langsam" (29.11.)
+Gleiche Tiefe wie "kraeftig" (bis 25 %), aber etwa halb so haeufige und doppelt so lange Flacker-Momente.
+Dateien: `20261129_twinkly_*_langsam.bin`. Hochladen: `... -File .\20261128_twinkly_kerzen_upload.ps1 -Stil langsam`

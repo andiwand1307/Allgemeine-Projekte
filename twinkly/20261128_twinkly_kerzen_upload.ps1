@@ -5,6 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\20261128_twinkly_kerzen_upload.ps1 -Stil kraeftig
 #
 # -Stil lebendig (Default): Dateien 20261128_*  |  -Stil kraeftig: Dateien 20261129_*_kraeftig.bin
+# -Stil langsam: Dateien 20261129_*_langsam.bin (kraeftig, aber langsamer)
 #
 # Szenen (Name <- Datei), je 480 Frames, 400 LEDs, 12 fps, rgbw_raw:
 #   Kerzenschein    <- 20261128_twinkly_kerzenlicht_lebendig_szene.bin
@@ -19,7 +20,7 @@
 
 param(
     [string]$HostName = "twinkly-25ade1.fritz.box",
-    [ValidateSet("lebendig", "kraeftig")]
+    [ValidateSet("lebendig", "kraeftig", "langsam")]
     [string]$Stil = "lebendig"
 )
 
@@ -30,7 +31,14 @@ $base = "http://$HostName/xled/v1"
 $script:hdr = @{}
 
 # Tabelle der Szenen, Reihenfolge = Upload-Reihenfolge. Namen max. 15 Zeichen (sonst Fehler 1111).
-if ($Stil -eq "kraeftig") {
+if ($Stil -eq "langsam") {
+    $Movies = @(
+        @{ Name = "Kerzenschein";    File = "20261129_twinkly_kerzenschein_langsam.bin" },
+        @{ Name = "Kerze Rot";       File = "20261129_twinkly_kerze_rot_langsam.bin" },
+        @{ Name = "Kerze Bernstein"; File = "20261129_twinkly_kerze_bernstein_langsam.bin" },
+        @{ Name = "Kerze Orange";    File = "20261129_twinkly_kerze_orange_langsam.bin" }
+    )
+} elseif ($Stil -eq "kraeftig") {
     $Movies = @(
         @{ Name = "Kerzenschein";    File = "20261129_twinkly_kerzenschein_kraeftig.bin" },
         @{ Name = "Kerze Rot";       File = "20261129_twinkly_kerze_rot_kraeftig.bin" },
