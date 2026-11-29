@@ -6,6 +6,7 @@
 #
 # -Stil lebendig (Default): Dateien 20261128_*  |  -Stil kraeftig: Dateien 20261129_*_kraeftig.bin
 # -Stil langsam: Dateien 20261129_*_langsam.bin (kraeftig, aber langsamer)
+# -Stil sehrlangsam: Dateien 20261129_*_sehrlangsam.bin (noch ruhigeres Tempo)
 #
 # Szenen (Name <- Datei), je 480 Frames, 400 LEDs, 12 fps, rgbw_raw:
 #   Kerzenschein    <- 20261128_twinkly_kerzenlicht_lebendig_szene.bin
@@ -20,7 +21,7 @@
 
 param(
     [string]$HostName = "twinkly-25ade1.fritz.box",
-    [ValidateSet("lebendig", "kraeftig", "langsam")]
+    [ValidateSet("lebendig", "kraeftig", "langsam", "sehrlangsam")]
     [string]$Stil = "lebendig"
 )
 
@@ -31,7 +32,14 @@ $base = "http://$HostName/xled/v1"
 $script:hdr = @{}
 
 # Tabelle der Szenen, Reihenfolge = Upload-Reihenfolge. Namen max. 15 Zeichen (sonst Fehler 1111).
-if ($Stil -eq "langsam") {
+if ($Stil -eq "sehrlangsam") {
+    $Movies = @(
+        @{ Name = "Kerzenschein";    File = "20261129_twinkly_kerzenschein_sehrlangsam.bin" },
+        @{ Name = "Kerze Rot";       File = "20261129_twinkly_kerze_rot_sehrlangsam.bin" },
+        @{ Name = "Kerze Bernstein"; File = "20261129_twinkly_kerze_bernstein_sehrlangsam.bin" },
+        @{ Name = "Kerze Orange";    File = "20261129_twinkly_kerze_orange_sehrlangsam.bin" }
+    )
+} elseif ($Stil -eq "langsam") {
     $Movies = @(
         @{ Name = "Kerzenschein";    File = "20261129_twinkly_kerzenschein_langsam.bin" },
         @{ Name = "Kerze Rot";       File = "20261129_twinkly_kerze_rot_langsam.bin" },

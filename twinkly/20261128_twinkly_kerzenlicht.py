@@ -98,6 +98,12 @@ STYLES = {
                              deep_every=22.0, deep_dur=(1.4, 2.6), deep_depth=(0.95, 1.0),
                              shimmer=0.05, shimmer_sigma_s=0.6, max_rate=3.5, min=0.25,
                              short_events=True, smooth_sigma_frames=0.9),
+    # "sehr_langsam" = noch ruhigeres Tempo: seltene, lange, weich laufende Dips bis 25 %.
+    "sehr_langsam": dict(flick_every=4.5, flick_dur=(0.6, 1.1), flick_depth=(0.72, 1.0),
+                         soft_every=11.0, soft_dur=(1.5, 3.0), soft_depth=(0.65, 0.95),
+                         deep_every=30.0, deep_dur=(2.0, 3.5), deep_depth=(0.95, 1.0),
+                         shimmer=0.05, shimmer_sigma_s=1.0, max_rate=2.0, min=0.25,
+                         short_events=True, smooth_sigma_frames=1.5),
 }
 
 OK = 1000  # Twinkly-Erfolgscode
@@ -480,7 +486,7 @@ def parse_args(argv=None):
                                   "twinkly-25ade1.fritz.box)")
     p.add_argument("--name", default=DEFAULT_NAME, help=f"Movie-Name (Default {DEFAULT_NAME!r})")
     p.add_argument("--stil", choices=sorted(STYLES), default="ruhig",
-                   help="Flacker-Stil: ruhig (Default), lebendig, kraeftig (Kerze im Luftzug) oder kraeftig_langsam")
+                   help="Flacker-Stil: ruhig (Default), lebendig, kraeftig (Kerze im Luftzug), kraeftig_langsam oder sehr_langsam")
     p.add_argument("--min", type=float, default=None,
                    help=f"minimale Helligkeit 0..1 (Default {DEFAULT_MIN}); kleinere Werte "
                         f"verfaelschen durch 8-Bit-Rundung leicht den Farbton")

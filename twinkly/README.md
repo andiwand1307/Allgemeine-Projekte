@@ -94,3 +94,7 @@ Upload dieser Variante: `powershell -ExecutionPolicy Bypass -File .\20261128_twi
 ### Stil "kraeftig_langsam" (29.11.)
 Gleiche Tiefe wie "kraeftig" (bis 25 %), aber etwa halb so haeufige und doppelt so lange Flacker-Momente.
 Dateien: `20261129_twinkly_*_langsam.bin`. Hochladen: `... -File .\20261128_twinkly_kerzen_upload.ps1 -Stil langsam`
+
+### Stil "sehr_langsam" (29.11.)
+Wie "kraeftig_langsam" (bis 25 %), aber noch seltener und langsamer: ca. 14 Flacker-Momente pro LED und Minute, typische Dauer 0,75 s.
+Dateien: `20261129_twinkly_*_sehrlangsam.bin`. Hochladen: `... -File .\20261128_twinkly_kerzen_upload.ps1 -Stil sehrlangsam`
