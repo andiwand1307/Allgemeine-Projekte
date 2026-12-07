@@ -28,7 +28,7 @@ options:
       geraete: "light.kinderzimmer_kinderzimmer_bett, light.kinderzimmer_kinderzimmer_sprossenwand, climate.kinderzimmer_homematicbridge_kinderzimmer"
     - name: Wohnbereich
       icon: sofa
-      geraete: "light.wohnzimmer_couch_stehlampe, light.wohnzimmer_couch1, light.wohnzimmer_couch2, light.wohnzimmer_couch3, light.wohnzimmer_fado, light.wohnzimmer_ambientebeleuchtung_links, light.wohnzimmer_ambienteleuchte_rechts, light.wohnzimmer_grosser_miffy, switch.weihnachtsbeleuchtung_alle=Weihnachtsbeleuchtung, light.wohnzimmer_esstisch, climate.wohnzimmer_homematicbridge_wohnzimmer=Heizung Couch, climate.esstisch=Heizung Esstisch"
+      geraete: "light.wohnzimmer_couch_stehlampe, light.wohnzimmer_couch1, light.wohnzimmer_couch2, light.wohnzimmer_couch3, light.wohnzimmer_fado, light.wohnzimmer_ambientebeleuchtung_links, light.wohnzimmer_ambienteleuchte_rechts, light.wohnzimmer_grosser_miffy, switch.weihnachtsbeleuchtung_alle=Weihnachtsbeleuchtung, light.wohnzimmer_esstisch, climate.wohnzimmer_homematicbridge_wohnzimmer=Heizung Wohnzimmer, climate.esstisch=Heizung Esstisch"
     - name: Schlafzimmer
       icon: bett
       geraete: "light.schlafzimmer_lampenschirm1, light.schlafzimmer_lampenschirm2, light.schlafzimmer_schlafzimmer_beistelltisch, light.schlafzimmer_arianes_nachtlicht"
