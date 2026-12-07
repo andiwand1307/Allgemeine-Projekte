@@ -90,6 +90,7 @@
 (() => {
 const SLUG = {{ slug | tojson }};
 const BASE = {{ base_path | tojson }};
+const PAGE_VERSION = {{ page_version | tojson }};
 const ICONS = {
   bulb: '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-3 19a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1z"/></svg>',
   heat: '<svg viewBox="0 0 24 24"><path d="M7.95 3 6.53 4.4c.97.98 1.47 2.12 1.47 3.6s-.5 2.62-1.47 3.6l1.42 1.4C9.3 11.65 10 10.05 10 8s-.7-3.65-2.05-5zm6 0-1.42 1.4c.97.98 1.47 2.12 1.47 3.6s-.5 2.62-1.47 3.6l1.42 1.4C15.3 11.65 16 10.05 16 8s-.7-3.65-2.05-5zM3 15v2h18v-2H3zm0 4v2h18v-2H3z"/></svg>',
@@ -125,8 +126,17 @@ async function cmd(entity_id, service, data = {}) {
       body: JSON.stringify({entity_id, service, data}),
     });
     if (r.status === 410) return showExpired();
-    if (r.status === 403) refetch();
+    if (r.status === 403 || r.status === 429) refetch();
   } catch {}
+  clearTimeout(cmdRefetch);
+  cmdRefetch = setTimeout(refetch, 1500);
+}
+let cmdRefetch = null;
+
+function optimistic(e, on) {
+  const s = states[e]; if (!s) return;
+  states[e] = Object.assign({}, s, {state: on ? 'on' : 'off'});
+  rooms.forEach((room, ri) => { if (room.entities.includes(e)) updateRoom(ri); });
 }
 
 function render() {
@@ -230,14 +240,15 @@ document.addEventListener('click', ev => {
   if (master) {
     const {lamps, counted} = roomLights(rooms[+master.dataset.master]);
     const anyOn = counted.some(e => states[e] && states[e].state === 'on');
-    (lamps.length ? lamps : counted).forEach(e => cmd(e, `${domain(e)}.${anyOn ? 'turn_off' : 'turn_on'}`));
+    (lamps.length ? lamps : counted).forEach(e => { optimistic(e, !anyOn); cmd(e, `${domain(e)}.${anyOn ? 'turn_off' : 'turn_on'}`); });
     return;
   }
   const lamp = t.closest('[data-lamp]');
   if (lamp) {
     const e = lamp.dataset.lamp, s = states[e];
     if (!s || s.state === 'unavailable') return;
-    cmd(e, `${domain(e)}.${s.state === 'on' ? 'turn_off' : 'turn_on'}`);
+    const turnOn = s.state !== 'on'; optimistic(e, turnOn);
+    cmd(e, `${domain(e)}.${turnOn ? 'turn_on' : 'turn_off'}`);
   }
 });
 document.addEventListener('change', ev => {
@@ -256,6 +267,7 @@ async function refetch() {
     if (r.status === 410) return showExpired();
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
+    if (data.page_version && data.page_version !== PAGE_VERSION) { location.reload(); return; }
     states = data.states;
     if (JSON.stringify(data.rooms) !== JSON.stringify(rooms)) { rooms = data.rooms; render(); }
     else rooms.forEach((_, ri) => updateRoom(ri));
@@ -273,7 +285,7 @@ let es = null;
 function connect() {
   setLive('', 'Verbinde …');
   es = new EventSource(`${BASE}/g/${SLUG}/stream`);
-  es.addEventListener('connected', () => setLive('ok', 'Live'));
+  es.addEventListener('connected', () => { setLive('ok', 'Live'); refetch(); });
   es.addEventListener('state_change', ev => { const d = JSON.parse(ev.data); applyState(d.entity_id, d.state); });
   es.addEventListener('reconnected', refetch);
   es.addEventListener('token_expired', () => { es.close(); showExpired(); });
@@ -285,7 +297,16 @@ function showExpired() { document.getElementById('expired').classList.add('show'
 refetch().then(connect);
 // Zeitfenster (z. B. Schlafzimmer) jede Minute neu prüfen
 setInterval(() => { if (document.visibilityState === 'visible') refetch(); }, 60000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refetch(); });
+// Nach Sperrbildschirm/Hintergrund: Stand neu holen und Live-Verbindung frisch aufbauen
+function wake() {
+  if (document.visibilityState !== 'visible') return;
+  refetch();
+  if (es) es.close();
+  connect();
+}
+document.addEventListener('visibilitychange', wake);
+window.addEventListener('pageshow', ev => { if (ev.persisted) wake(); });
+window.addEventListener('online', wake);
 })();
 </script>
 </body>

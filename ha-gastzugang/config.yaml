@@ -1,5 +1,5 @@
 name: Gastzugang
-version: "1.0.1"
+version: "1.0.2"
 slug: ha-gastzugang
 description: QR-Gastzugang für Licht und Heizung, nach Räumen und mit Zeitfenstern (Umbau von HAPass)
 url: "https://github.com/andiwand1307/allgemeine-projekte"

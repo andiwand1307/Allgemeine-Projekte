@@ -37,7 +37,11 @@ SSE_KEEPALIVE_SECONDS = 25
 
 # Global rate limit for guest command proxy (requests per minute per token).
 # Hardcoded — no comparable self-hosted app exposes per-user rate limits.
-COMMAND_RPM = 30
+COMMAND_RPM = 150  # „Alle an/aus“ schickt viele Befehle auf einmal
+
+# Version der Gastseite: ändert sich mit jedem Update, offene Seiten laden dann neu
+import hashlib as _hashlib
+PAGE_VERSION = _hashlib.md5(open('templates/guest_pwa.html', 'rb').read()).hexdigest()[:10]
 
 # L-8: Whitelist of allowed SSE event types
 _ALLOWED_SSE_EVENTS = {"state_change", "token_expired", "reconnected"}
@@ -208,8 +212,11 @@ async def guest_pwa(background_tasks: BackgroundTasks, request: Request, slug: s
         "expires_at": row["expires_at"],
         "contact_message": settings.contact_message,
         "never_expires": NEVER_EXPIRES_SECONDS,
+        "page_version": PAGE_VERSION,
     })
-    return templates.TemplateResponse(request, "guest_pwa.html", ctx)
+    resp = templates.TemplateResponse(request, "guest_pwa.html", ctx)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # ---------------------------------------------------------------------------
@@ -270,6 +277,7 @@ async def guest_state(request: Request, slug: str = Path(max_length=64)):
         "states": states,
         "rooms": rooms.rooms_for(entity_ids, now),
         "server_time": now.strftime("%H:%M"),
+        "page_version": PAGE_VERSION,
     }
 
 
