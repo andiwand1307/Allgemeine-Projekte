@@ -1,0 +1,51 @@
+name: Gastzugang
+version: "1.0.0"
+slug: ha-gastzugang
+description: QR-Gastzugang für Licht und Heizung, nach Räumen und mit Zeitfenstern (Umbau von HAPass)
+url: "https://github.com/andiwand1307/allgemeine-projekte"
+arch: [amd64, aarch64]
+startup: application
+boot: manual
+homeassistant_api: true
+ingress: true
+ingress_port: 5880
+panel_icon: "mdi:qrcode"
+panel_title: "Gastzugang"
+ports:
+  "5880/tcp": 5880
+ports_description:
+  "5880/tcp": "Gast-Links (direkt, nur Heimnetz)"
+backup: cold
+options:
+  app_name: "Zuhause bei Andreas & Nancy"
+  contact_message: "Der Zugang ist gerade aus. Frag Andreas oder Nancy."
+  brand_bg: "#111318"
+  brand_primary: "#FFB300"
+  zeitzone: "Europe/Berlin"
+  raeume:
+    - name: Kinderzimmer
+      icon: kind
+      geraete: "light.kinderzimmer_kinderzimmer_bett, light.kinderzimmer_kinderzimmer_sprossenwand, climate.kinderzimmer_homematicbridge_kinderzimmer"
+    - name: Wohnbereich
+      icon: sofa
+      geraete: "light.wohnzimmer_couch_stehlampe, light.wohnzimmer_couch1, light.wohnzimmer_couch2, light.wohnzimmer_couch3, light.wohnzimmer_fado, light.wohnzimmer_ambientebeleuchtung_links, light.wohnzimmer_ambienteleuchte_rechts, light.wohnzimmer_grosser_miffy, light.kuche_barlicht_kuche, light.wohnzimmer_weihnachtsbeleuchtung, light.wohnzimmer_esstisch, climate.wohnzimmer_homematicbridge_wohnzimmer, climate.esstisch"
+    - name: Schlafzimmer
+      icon: bett
+      geraete: "light.schlafzimmer_lampenschirm1, light.schlafzimmer_lampenschirm2, light.schlafzimmer_schlafzimmer_beistelltisch, light.schlafzimmer_arianes_nachtlicht"
+      von: "19:30"
+      bis: "22:00"
+schema:
+  admin_username: "str?"
+  admin_password: "password?"
+  app_name: str
+  contact_message: str
+  brand_bg: str
+  brand_primary: str
+  guest_url: "str?"
+  zeitzone: str
+  raeume:
+    - name: str
+      icon: "str?"
+      geraete: str
+      von: "match(^([01]?[0-9]|2[0-3]):[0-5][0-9]$)?"
+      bis: "match(^([01]?[0-9]|2[0-3]):[0-5][0-9]$)?"

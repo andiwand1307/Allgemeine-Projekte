@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ app_name }}</title>
+<meta name="theme-color" content="#111318">
+<link rel="manifest" href="{{ base_path }}/g/{{ slug }}/manifest.json" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="{{ base_path }}/static/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+  :root {
+    --bg: #111318; --card: #1e1f24; --card2: #2a2b31;
+    --text: #e8e8ea; --muted: #9a9ba3; --amber: #FFB300; --amber-soft: rgba(255,179,0,.16);
+    --heat: #ff7043; --heat-soft: rgba(255,112,67,.16);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px; }
+  body { min-height: 100dvh; padding: max(16px, env(safe-area-inset-top)) 16px 32px; }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 4px 20px; }
+  h1 { font-size: 24px; font-weight: 700; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted);
+    background: var(--card); border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .live.ok .dot { background: #4caf50; } .live.err .dot { background: #e53935; }
+  .room { background: var(--card); border-radius: 28px; padding: 18px; margin-bottom: 16px; }
+  .room-head { display: flex; align-items: center; gap: 14px; }
+  .room-icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--card2); flex: none; transition: background .2s; }
+  .room-icon svg { width: 28px; height: 28px; fill: var(--muted); }
+  .room.lit .room-icon { background: var(--amber-soft); } .room.lit .room-icon svg { fill: var(--amber); }
+  .room-title { flex: 1; min-width: 0; }
+  .room-name { font-size: 20px; font-weight: 700; }
+  .room-info { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .badge { display: inline-block; font-size: 12px; color: var(--amber); background: var(--amber-soft);
+    border-radius: 999px; padding: 3px 10px; margin-left: 6px; vertical-align: 2px; font-weight: 500; }
+  .master { border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 14px; font-weight: 500;
+    background: var(--card2); color: var(--text); cursor: pointer; }
+  .room.lit .master { background: var(--amber); color: #1b1300; }
+  .lights { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .lamp { text-align: left; color: var(--text); background: var(--card2);
+    border-radius: 20px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 10px;
+    min-height: 96px; transition: background .2s; user-select: none; }
+  .lamp .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.06); }
+  .lamp .ic svg { width: 22px; height: 22px; fill: var(--muted); }
+  .lamp .nm { font-size: 15px; font-weight: 500; line-height: 1.2; }
+  .lamp .st { font-size: 13px; color: var(--muted); }
+  .lamp.on { background: var(--amber-soft); }
+  .lamp.on .ic { background: var(--amber); } .lamp.on .ic svg { fill: #1b1300; }
+  .lamp.unav { opacity: .45; }
+  .lamp input[type=range] { width: 100%; accent-color: var(--amber); margin: 0; height: 28px; }
+  .heat { display: flex; align-items: center; gap: 12px; margin-top: 12px; background: var(--card2);
+    border-radius: 20px; padding: 12px 14px; }
+  .heat .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--heat-soft); flex: none; }
+  .heat .ic svg { width: 22px; height: 22px; fill: var(--heat); }
+  .heat .lbl { flex: 1; min-width: 0; }
+  .heat .lbl b { font-size: 15px; font-weight: 500; display: block; }
+  .heat .lbl span { font-size: 13px; color: var(--muted); }
+  .heat .target { font-size: 22px; font-weight: 700; min-width: 64px; text-align: center; }
+  .pm { width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08);
+    color: var(--text); font-size: 26px; line-height: 1; cursor: pointer; flex: none; }
+  .pm:active, .lamp:active, .master:active { transform: scale(.97); }
+  .empty, .msg { text-align: center; color: var(--muted); padding: 48px 16px; font-size: 15px; }
+  .overlay { position: fixed; inset: 0; background: rgba(17,19,24,.96); display: none; align-items: center;
+    justify-content: center; text-align: center; padding: 32px; z-index: 10; }
+  .overlay.show { display: flex; }
+  .overlay h2 { font-size: 22px; margin: 0 0 8px; }
+  .overlay p { color: var(--muted); margin: 0; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Willkommen!</h1>
+      <div class="sub">{{ app_name }}</div>
+    </div>
+    <span id="live" class="live"><span class="dot"></span><span id="live-text">Verbinde …</span></span>
+  </header>
+  <main id="rooms"><div class="msg">Lade …</div></main>
+</div>
+<div id="expired" class="overlay">
+  <div><h2>Zugang beendet</h2><p>{{ contact_message }}</p></div>
+</div>
+
+<script nonce="{{ csp_nonce }}">
+(() => {
+const SLUG = {{ slug | tojson }};
+const BASE = {{ base_path | tojson }};
+const ICONS = {
+  bulb: '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-3 19a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1z"/></svg>',
+  heat: '<svg viewBox="0 0 24 24"><path d="M7.95 3 6.53 4.4c.97.98 1.47 2.12 1.47 3.6s-.5 2.62-1.47 3.6l1.42 1.4C9.3 11.65 10 10.05 10 8s-.7-3.65-2.05-5zm6 0-1.42 1.4c.97.98 1.47 2.12 1.47 3.6s-.5 2.62-1.47 3.6l1.42 1.4C15.3 11.65 16 10.05 16 8s-.7-3.65-2.05-5zM3 15v2h18v-2H3zm0 4v2h18v-2H3z"/></svg>',
+  kind: '<svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm-5 8h10l-1.5 6H14v6h-4v-6H8.5L7 10z"/></svg>',
+  sofa: '<svg viewBox="0 0 24 24"><path d="M21 9V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v2a2 2 0 0 0-2 2v5a3 3 0 0 0 3 3v1h2v-1h12v1h2v-1a3 3 0 0 0 3-3v-5a2 2 0 0 0-2-2zM5 7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2.78A2 2 0 0 0 18 11v2H6v-2a2 2 0 0 0-1-1.72V7z"/></svg>',
+  bett: '<svg viewBox="0 0 24 24"><path d="M19 7h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4zM7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>',
+};
+const icon = n => ICONS[n] || ICONS.home;
+
+let states = {}, rooms = [], tempTarget = {}, tempTimer = {};
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isGroup = s => !!(s && s.attributes && Array.isArray(s.attributes.entity_id));
+const domain = e => e.split('.')[0];
+const num = v => String(v).replace('.', ',');
+
+function niceName(eid, room) {
+  const s = states[eid];
+  let n = (s && s.attributes && s.attributes.friendly_name) || eid.split('.')[1];
+  n = n.replace(/\s*\(.*?\)\s*/g, ' ').replace(/HomematicBridge.*$/i, '').trim();
+  const r = room.name;
+  if (n.toLowerCase().startsWith(r.toLowerCase() + ' ')) n = n.slice(r.length + 1);
+  return n || r;
+}
+
+async function cmd(entity_id, service, data = {}) {
+  try {
+    const r = await fetch(`${BASE}/g/${SLUG}/command`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({entity_id, service, data}),
+    });
+    if (r.status === 410) return showExpired();
+    if (r.status === 403) refetch();
+  } catch {}
+}
+
+function render() {
+  const main = document.getElementById('rooms');
+  if (!rooms.length) { main.innerHTML = '<div class="empty">Gerade ist nichts freigegeben.</div>'; return; }
+  main.innerHTML = rooms.map((room, ri) => {
+    const lights = room.entities.filter(e => domain(e) === 'light');
+    const lamps = lights.filter(e => !isGroup(states[e]));
+    const climates = room.entities.filter(e => domain(e) === 'climate');
+    const badge = room.bis ? `<span class="badge">bis ${esc(room.bis)} Uhr</span>` : '';
+    return `<section class="room" data-room="${ri}">
+      <div class="room-head">
+        <div class="room-icon">${icon(room.icon)}</div>
+        <div class="room-title"><div class="room-name">${esc(room.name)}${badge}</div><div class="room-info" data-info="${ri}"></div></div>
+        ${lights.length ? `<button class="master" data-master="${ri}">Alle</button>` : ''}
+      </div>
+      ${lamps.length ? `<div class="lights">${lamps.map(e => `
+        <div class="lamp" data-lamp="${esc(e)}" role="button" tabindex="0">
+          <div class="ic">${ICONS.bulb}</div>
+          <div><div class="nm">${esc(niceName(e, room))}</div><div class="st" data-st></div></div>
+          <input type="range" min="1" max="100" data-dim="${esc(e)}" aria-label="Helligkeit">
+        </div>`).join('')}</div>` : ''}
+      ${climates.map(e => `
+        <div class="heat">
+          <div class="ic">${ICONS.heat}</div>
+          <div class="lbl"><b>Heizung</b><span data-cur="${esc(e)}"></span></div>
+          <button class="pm" data-minus="${esc(e)}" aria-label="Kälter">−</button>
+          <div class="target" data-target="${esc(e)}"></div>
+          <button class="pm" data-plus="${esc(e)}" aria-label="Wärmer">+</button>
+        </div>`).join('')}
+    </section>`;
+  }).join('');
+  rooms.forEach((_, ri) => updateRoom(ri));
+}
+
+function roomLights(room) {
+  const lights = room.entities.filter(e => domain(e) === 'light');
+  const lamps = lights.filter(e => !isGroup(states[e]));
+  return {lights, lamps, counted: lamps.length ? lamps : lights};
+}
+
+function updateRoom(ri) {
+  const room = rooms[ri]; if (!room) return;
+  const sec = document.querySelector(`[data-room="${ri}"]`); if (!sec) return;
+  const {lights, lamps, counted} = roomLights(room);
+  const onCount = counted.filter(e => states[e] && states[e].state === 'on').length;
+  sec.classList.toggle('lit', onCount > 0);
+  const m = sec.querySelector('[data-master]');
+  if (m) m.textContent = onCount > 0 ? 'Alle aus' : 'Alle an';
+  const clim = room.entities.find(e => domain(e) === 'climate');
+  const cur = clim && states[clim] && states[clim].attributes.current_temperature;
+  const parts = [];
+  if (cur != null) parts.push(`${num(cur)} °C`);
+  if (lights.length) parts.push(onCount ? `${onCount} ${onCount === 1 ? 'Lampe' : 'Lampen'} an` : 'Licht aus');
+  sec.querySelector(`[data-info="${ri}"]`).textContent = parts.join(' · ');
+  lamps.forEach(updateLamp);
+  room.entities.filter(e => domain(e) === 'climate').forEach(updateHeat);
+}
+
+function updateLamp(e) {
+  const el = document.querySelector(`[data-lamp="${CSS.escape(e)}"]`); if (!el) return;
+  const s = states[e] || {state: 'unavailable', attributes: {}};
+  const on = s.state === 'on';
+  el.classList.toggle('on', on);
+  el.classList.toggle('unav', s.state === 'unavailable');
+  const pct = s.attributes.brightness != null ? Math.max(1, Math.round(s.attributes.brightness / 2.55)) : null;
+  el.querySelector('[data-st]').textContent = s.state === 'unavailable' ? 'nicht erreichbar' : on ? (pct ? `${pct} %` : 'an') : 'aus';
+  const dim = el.querySelector('[data-dim]');
+  const canDim = (s.attributes.supported_color_modes || []).some(m => m !== 'onoff');
+  dim.style.display = on && canDim ? '' : 'none';
+  if (pct && document.activeElement !== dim) dim.value = pct;
+}
+
+function updateHeat(e) {
+  const s = states[e]; if (!s) return;
+  const t = tempTarget[e] != null ? tempTarget[e] : s.attributes.temperature;
+  const tEl = document.querySelector(`[data-target="${CSS.escape(e)}"]`);
+  if (tEl) tEl.textContent = t != null ? `${num(t)}°` : '–';
+  const c = document.querySelector(`[data-cur="${CSS.escape(e)}"]`);
+  if (c) c.textContent = s.attributes.current_temperature != null ? `Gerade ${num(s.attributes.current_temperature)} °C` : '';
+}
+
+function stepTemp(e, delta) {
+  const s = states[e]; if (!s) return;
+  const base = tempTarget[e] != null ? tempTarget[e] : (s.attributes.temperature || 18);
+  const next = Math.min(25, Math.max(5, Math.round((base + delta) * 2) / 2));
+  tempTarget[e] = next; updateHeat(e);
+  clearTimeout(tempTimer[e]);
+  tempTimer[e] = setTimeout(async () => {
+    await cmd(e, 'climate.set_temperature', {temperature: next});
+    setTimeout(() => { delete tempTarget[e]; updateHeat(e); }, 4000);
+  }, 700);
+}
+
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.closest('[data-dim]')) return;
+  const minus = t.closest('[data-minus]'); if (minus) return stepTemp(minus.dataset.minus, -0.5);
+  const plus = t.closest('[data-plus]'); if (plus) return stepTemp(plus.dataset.plus, 0.5);
+  const master = t.closest('[data-master]');
+  if (master) {
+    const {lamps, counted} = roomLights(rooms[+master.dataset.master]);
+    const anyOn = counted.some(e => states[e] && states[e].state === 'on');
+    (lamps.length ? lamps : counted).forEach(e => cmd(e, anyOn ? 'light.turn_off' : 'light.turn_on'));
+    return;
+  }
+  const lamp = t.closest('[data-lamp]');
+  if (lamp) {
+    const e = lamp.dataset.lamp, s = states[e];
+    if (!s || s.state === 'unavailable') return;
+    cmd(e, s.state === 'on' ? 'light.turn_off' : 'light.turn_on');
+  }
+});
+document.addEventListener('change', ev => {
+  const d = ev.target.closest('[data-dim]');
+  if (d) cmd(d.dataset.dim, 'light.turn_on', {brightness_pct: +d.value});
+});
+
+function applyState(eid, s) {
+  states[eid] = s;
+  rooms.forEach((room, ri) => { if (room.entities.includes(eid)) updateRoom(ri); });
+}
+
+async function refetch() {
+  try {
+    const r = await fetch(`${BASE}/g/${SLUG}/state`);
+    if (r.status === 410) return showExpired();
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    states = data.states;
+    if (JSON.stringify(data.rooms) !== JSON.stringify(rooms)) { rooms = data.rooms; render(); }
+    else rooms.forEach((_, ri) => updateRoom(ri));
+  } catch (e) {
+    if (!rooms.length) document.getElementById('rooms').innerHTML = '<div class="msg">Verbindung klappt gerade nicht. Bist du im WLAN?</div>';
+  }
+}
+
+function setLive(cls, text) {
+  document.getElementById('live').className = 'live ' + cls;
+  document.getElementById('live-text').textContent = text;
+}
+
+let es = null;
+function connect() {
+  setLive('', 'Verbinde …');
+  es = new EventSource(`${BASE}/g/${SLUG}/stream`);
+  es.addEventListener('connected', () => setLive('ok', 'Live'));
+  es.addEventListener('state_change', ev => { const d = JSON.parse(ev.data); applyState(d.entity_id, d.state); });
+  es.addEventListener('reconnected', refetch);
+  es.addEventListener('token_expired', () => { es.close(); showExpired(); });
+  es.onerror = () => setLive('err', 'Offline');
+}
+
+function showExpired() { document.getElementById('expired').classList.add('show'); }
+
+refetch().then(connect);
+// Zeitfenster (z. B. Schlafzimmer) jede Minute neu prüfen
+setInterval(() => { if (document.visibilityState === 'visible') refetch(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refetch(); });
+})();
+</script>
+</body>
+</html>
