@@ -105,9 +105,11 @@ let states = {}, rooms = [], tempTarget = {}, tempTimer = {};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isGroup = s => !!(s && s.attributes && Array.isArray(s.attributes.entity_id));
 const domain = e => e.split('.')[0];
+const isLamp = e => domain(e) === 'light' || domain(e) === 'switch';
 const num = v => String(v).replace('.', ',');
 
 function niceName(eid, room) {
+  if (room.names && room.names[eid]) return room.names[eid];
   const s = states[eid];
   let n = (s && s.attributes && s.attributes.friendly_name) || eid.split('.')[1];
   n = n.replace(/\s*\(.*?\)\s*/g, ' ').replace(/HomematicBridge.*$/i, '').trim();
@@ -131,7 +133,7 @@ function render() {
   const main = document.getElementById('rooms');
   if (!rooms.length) { main.innerHTML = '<div class="empty">Gerade ist nichts freigegeben.</div>'; return; }
   main.innerHTML = rooms.map((room, ri) => {
-    const lights = room.entities.filter(e => domain(e) === 'light');
+    const lights = room.entities.filter(isLamp);
     const lamps = lights.filter(e => !isGroup(states[e]));
     const climates = room.entities.filter(e => domain(e) === 'climate');
     const badge = room.bis ? `<span class="badge">bis ${esc(room.bis)} Uhr</span>` : '';
@@ -150,7 +152,7 @@ function render() {
       ${climates.map(e => `
         <div class="heat">
           <div class="ic">${ICONS.heat}</div>
-          <div class="lbl"><b>Heizung</b><span data-cur="${esc(e)}"></span></div>
+          <div class="lbl"><b>${esc((room.names && room.names[e]) || 'Heizung')}</b><span data-cur="${esc(e)}"></span></div>
           <button class="pm" data-minus="${esc(e)}" aria-label="Kälter">−</button>
           <div class="target" data-target="${esc(e)}"></div>
           <button class="pm" data-plus="${esc(e)}" aria-label="Wärmer">+</button>
@@ -161,7 +163,7 @@ function render() {
 }
 
 function roomLights(room) {
-  const lights = room.entities.filter(e => domain(e) === 'light');
+  const lights = room.entities.filter(isLamp);
   const lamps = lights.filter(e => !isGroup(states[e]));
   return {lights, lamps, counted: lamps.length ? lamps : lights};
 }
@@ -228,14 +230,14 @@ document.addEventListener('click', ev => {
   if (master) {
     const {lamps, counted} = roomLights(rooms[+master.dataset.master]);
     const anyOn = counted.some(e => states[e] && states[e].state === 'on');
-    (lamps.length ? lamps : counted).forEach(e => cmd(e, anyOn ? 'light.turn_off' : 'light.turn_on'));
+    (lamps.length ? lamps : counted).forEach(e => cmd(e, `${domain(e)}.${anyOn ? 'turn_off' : 'turn_on'}`));
     return;
   }
   const lamp = t.closest('[data-lamp]');
   if (lamp) {
     const e = lamp.dataset.lamp, s = states[e];
     if (!s || s.state === 'unavailable') return;
-    cmd(e, s.state === 'on' ? 'light.turn_off' : 'light.turn_on');
+    cmd(e, `${domain(e)}.${s.state === 'on' ? 'turn_off' : 'turn_on'}`);
   }
 });
 document.addEventListener('change', ev => {

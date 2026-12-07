@@ -40,7 +40,20 @@ def _load() -> list[dict]:
         geraete = r.get("geraete", [])
         if isinstance(geraete, str):
             geraete = [g.strip() for g in geraete.split(",") if g.strip()]
+        # "entity_id=Anzeigename" erlaubt eigene Namen auf der Gastseite
+        namen = {}
+        ids = []
+        for g in geraete:
+            if "=" in g:
+                eid, nm = g.split("=", 1)
+                eid = eid.strip()
+                namen[eid] = nm.strip()
+                ids.append(eid)
+            else:
+                ids.append(g)
+        geraete = ids
         rooms.append({
+            "namen": namen,
             "name": str(r.get("name", "Raum")),
             "icon": str(r.get("icon") or "home"),
             "geraete": geraete,
@@ -95,10 +108,11 @@ def rooms_for(token_entities: list[str], now: datetime | None = None) -> list[di
                 "name": room["name"],
                 "icon": room["icon"],
                 "entities": ents,
+                "names": {e: room["namen"][e] for e in ents if e in room["namen"]},
                 "von": room["von"].strftime("%H:%M") if room["von"] else None,
                 "bis": room["bis"].strftime("%H:%M") if room["bis"] else None,
             })
     rest = [e for e in token_entities if e not in placed]
     if rest:
-        result.append({"name": "Weitere", "icon": "home", "entities": rest, "von": None, "bis": None})
+        result.append({"name": "Weitere", "icon": "home", "entities": rest, "names": {}, "von": None, "bis": None})
     return result
