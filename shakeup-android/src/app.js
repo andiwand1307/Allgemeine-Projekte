@@ -65,6 +65,8 @@ class RealLink {
     this.server = await this.dev.gatt.connect();
     await this.subscribe(0x00ff, 0xff11, 'FF11', v => this.hooks.log('←', 'FF11 notify', v));
     await this.subscribe(0x00ee, 0xee08, 'EE08', v => this.onEE08(v));
+    // Abbruch während der Abo-Phase: subscribe() schluckt Fehler -> sonst gälte die Verbindung als hergestellt
+    if (!this.dev.gatt.connected) throw new Error('disconnected');
   }
   disconnect() { try { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* ignorieren */ } }
   async getChar(svc, ch) {
@@ -189,6 +191,8 @@ class NativeLink {
     try { this.mtu = await BleClient.getMtu(this.id); this.hooks.log('·', 'MTU', String(this.mtu)); } catch (e) { this.mtu = null; }
     await this.subscribe(SVC_FF, uuid128(0xff11), 'FF11', v => this.hooks.log('←', 'FF11 notify', v));
     await this.subscribe(SVC_EE, uuid128(0xee08), 'EE08', v => this.onEE08(v));
+    // Abbruch während MTU/Abo-Phase: subscribe() schluckt Fehler -> sonst gälte die Verbindung als hergestellt
+    if (ep !== this.epoch || !this.up) throw new Error('disconnected');
   }
   disconnect() { this.epoch++; this.up = false; BleClient.disconnect(this.id).catch(() => {}); }
   async subscribe(svc, ch, label, fn) {
