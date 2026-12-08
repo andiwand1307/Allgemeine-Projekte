@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1f">
+<meta name="color-scheme" content="dark">
+<title>Shake:Up</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{
+  --bg:#0a0f1f; --card:#151c3a; --card2:#1e2750; --line:#34407a;
+  --text:#f4f6ff; --muted:#c3cbea; --accent:#9ab9ff; --accent2:#bfa8ff; --on-accent:#0a0f1f;
+  --ok:#6ee7a8; --warn:#ffd27a; --bad:#ff9d9d; --off:#6070a8;
+  --radius:24px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:16px;background:var(--bg);color-scheme:dark;-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;color:var(--text);
+  font-family:system-ui,"Roboto","Segoe UI",sans-serif;font-size:1rem;line-height:1.45;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(120,100,255,.28), transparent 60%),
+    radial-gradient(700px 500px at -10% 20%, rgba(70,130,255,.2), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.app{max-width:560px;margin:0 auto;padding:16px 16px calc(130px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 14px}
+h1{margin:0;font-size:1.75rem;letter-spacing:.2px;font-weight:700}
+h2{margin:30px 4px 12px;font-size:1.25rem;font-weight:650}
+h3{margin:0 0 14px;font-size:1.375rem}
+p{margin:0 0 .6em}
+.pill{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad)}
+.pill.ok .dot{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.pill.warn .dot{background:var(--warn);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.card{background:linear-gradient(180deg,var(--card),#121833);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card + .card{margin-top:12px}
+.hero{border-radius:30px;padding:24px 22px;background:linear-gradient(145deg,#33459c 0%,#52339a 55%,#1f2a62 100%);border:1px solid rgba(255,255,255,.2);box-shadow:0 18px 50px rgba(20,20,80,.5)}
+.hero .label{font-size:1.0625rem;color:#e6eaff;font-weight:500}
+.hero .big{font-size:2.9rem;line-height:1.1;font-weight:750;margin:6px 0 4px;letter-spacing:.5px}
+.hero .big.mid{font-size:2.1rem}
+.hero .sub{font-size:1.25rem;color:#f0f2ff}
+.hero .note{margin-top:10px;color:#f0f2ff}
+.batt{display:flex;align-items:center;gap:12px;margin-top:20px;font-weight:600}
+.batt .meter{flex:1;height:14px;border-radius:8px;background:rgba(0,0,0,.35);overflow:hidden}
+.batt .meter i{display:block;height:100%;border-radius:8px;background:var(--ok);transition:width .6s}
+.batt.mid .bar i{background:var(--warn)} .batt.low .bar i{background:var(--bad)}
+.linkbtn{background:none;border:0;padding:0 4px;min-height:48px;color:#fff;font-weight:650;text-decoration:underline;text-underline-offset:4px;font-size:1.0625rem}
+.btn{min-height:56px;padding:0 22px;border-radius:18px;border:1px solid var(--line);background:var(--card2);font-size:1.125rem;font-weight:650;transition:transform .15s,filter .15s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on-accent);border:0}
+.btn.danger{background:#5a2431;border-color:#ff9d9d}
+.btn.block{width:100%}
+.btn.small{min-height:48px;padding:0 16px;font-size:1rem}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.empty{color:var(--muted);text-align:center;padding:26px 18px}
+/* alarms */
+.alarm{position:relative;padding:0}
+.alarm.off .time,.alarm.off .days{opacity:.65}
+.alarm-main{display:block;width:100%;text-align:left;background:none;border:0;padding:16px 18px 16px;border-radius:var(--radius);min-height:48px}
+.alarm .time{display:block;font-size:2.7rem;font-weight:700;line-height:1.1;letter-spacing:1px;padding-right:88px}
+.alarm .days{display:flex;gap:5px;margin:10px 0 8px}
+.dchip{flex:1;min-width:0;text-align:center;border-radius:12px;padding:5px 0;font-weight:650;border:1px solid var(--line);color:var(--muted)}
+.dchip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.alarm .meta{color:var(--muted)}
+.sw{position:relative;width:72px;height:48px;border-radius:24px;border:0;padding:0;background:var(--off);transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;top:6px;left:6px;width:36px;height:36px;border-radius:50%;background:#fff;transition:transform .22s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.sw[aria-checked="true"]{background:#4f86ff}
+.sw[aria-checked="true"]::after{transform:translateX(24px)}
+.alarm .sw{position:absolute;top:18px;right:16px}
+/* segmented */
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.seg button{min-height:76px;border-radius:18px;border:1px solid var(--line);background:var(--card2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0;transition:background .2s,transform .15s}
+.seg button b{font-size:1.75rem;line-height:1}
+.seg button span{font-size:1rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:var(--on-accent)}
+.seg button[aria-pressed="true"] span{color:var(--on-accent);font-weight:600}
+.seg.four{grid-template-columns:repeat(4,1fr)}
+.seg.four button{min-height:72px}
+.seg.dur{grid-template-columns:repeat(3,1fr)}
+.seg.dur button{min-height:56px}
+.seg.dur button b{font-size:1.125rem}
+.vib{margin-top:16px}
+.count{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:18px;background:rgba(154,185,255,.16);border:1px solid var(--accent);margin-bottom:12px}
+.count strong{font-size:1.5rem}
+.hint{color:var(--muted);margin-top:12px}
+.kv{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.kv:last-of-type{border-bottom:0}
+.kv .k{display:block;color:var(--muted)}
+.kv .v{display:block;font-size:1.125rem;font-weight:600;word-break:break-all}
+.mono{font-family:ui-monospace,"Roboto Mono",Menlo,monospace}
+.warncard{border-color:var(--warn);background:linear-gradient(180deg,#3a3017,#2b2412)}
+.lbl{display:block;margin:18px 2px 8px;color:var(--muted);font-weight:600}
+input[type=text],input[type=number]{width:100%;min-height:52px;border-radius:14px;border:1px solid var(--line);background:#0e1430;padding:0 14px;font-size:1.125rem}
+.outbox{margin-top:12px;padding:12px 14px;border-radius:14px;background:#0e1430;border:1px solid var(--line);white-space:pre-wrap;word-break:break-all;min-height:48px}
+.log{margin:12px 0;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:1rem;background:#070b19;border:1px solid var(--line);border-radius:14px;padding:12px;line-height:1.5}
+.note{color:var(--muted)}
+.foot{margin:34px 4px 0;color:var(--muted);text-align:center}
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:26px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 62%,rgba(10,15,31,0))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:12px}
+.bar .btn{flex:1;min-height:60px;font-size:1.1875rem;box-shadow:0 10px 30px rgba(80,90,220,.35)}
+/* sheet */
+#backdrop{position:fixed;inset:0;background:rgba(2,4,12,.7);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s;z-index:30}
+#backdrop.open{opacity:1;visibility:visible;transition:opacity .25s}
+#sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:94vh;overflow:auto;z-index:31;background:#131a38;border:1px solid var(--line);border-bottom:0;border-radius:30px 30px 0 0;padding:12px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
+#sheet.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.grab{width:48px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.timeinput{display:block;width:100%;min-height:92px;text-align:center;font-size:3.4rem;font-weight:700;border-radius:20px;border:1px solid var(--line);background:#0e1430;color:var(--text);color-scheme:dark;letter-spacing:2px}
+.dayrow{display:flex;gap:5px}
+.dayrow button{flex:1;min-width:48px;min-height:56px;padding:0;border-radius:14px;border:1px solid var(--line);background:var(--card2);font-weight:650}
+.dayrow button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-weight:600}
+.switchrow{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 4px;font-size:1.125rem;font-weight:600}
+.actions{display:flex;gap:12px;margin-top:20px}
+.actions .btn{flex:1}
+/* toast */
+#toast{position:fixed;left:16px;right:16px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center;pointer-events:none}
+#toast div{max-width:520px;padding:14px 20px;border-radius:18px;background:#26305e;border:1px solid var(--accent);color:#fff;font-weight:600;box-shadow:0 12px 40px rgba(0,0,0,.5);animation:rise .25s ease-out}
+#toast div.err{border-color:var(--bad);background:#4a2030}
+@keyframes rise{from{transform:translateY(12px);opacity:0}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Shake:Up</h1>
+    <div id="pill" class="pill" role="status" aria-live="polite"></div>
+  </header>
+
+  <section id="hero" class="hero" aria-live="polite"></section>
+
+  <h2>Wecker</h2>
+  <div id="alarms"></div>
+
+  <h2>Vibration</h2>
+  <div class="card">
+    <div id="strength" class="seg" role="group" aria-label="Vibrationsstärke"></div>
+    <div id="vibTest" class="vib"></div>
+  </div>
+
+  <h2>Schlummern</h2>
+  <div class="card" id="snoozeCard"></div>
+
+  <h2>Geräteinfo</h2>
+  <div class="card" id="info"></div>
+
+  <h2>Testbereich</h2>
+  <section id="testGate" class="card warncard">
+    <p><strong>Nur zum Ausprobieren.</strong> Falls das Gerät sich seltsam verhält: Werksreset – Gerät aus, Schlummertaste gedrückt halten und einschalten, bis die LED 3× rot blinkt.</p>
+    <button class="btn block" data-act="openTest" id="openTestBtn">Testbereich öffnen</button>
+  </section>
+
+  <div id="testBody" hidden>
+    <div class="card">
+      <h3>Stärke roh (FF06)</h3>
+      <div class="row">
+        <button class="btn small" data-act="rawZero">0 schreiben</button>
+        <button class="btn small" data-act="rawRead">Zurücklesen</button>
+      </div>
+      <label class="lbl" for="rawVal">Wert 0–255</label>
+      <input id="rawVal" type="number" inputmode="numeric" min="0" max="255" value="3">
+      <div class="row" style="margin-top:12px">
+        <button class="btn small" data-act="rawWrite">Schreiben</button>
+        <button class="btn small" data-act="startTest">Probevibration</button>
+      </div>
+      <div id="rawOut" class="outbox">–</div>
+    </div>
+    <div class="card">
+      <h3>Unbekannte Merkmale lesen</h3>
+      <div class="row">
+        <button class="btn small" data-act="readUnk" data-u="ff04">FF04</button>
+        <button class="btn small" data-act="readUnk" data-u="ff05">FF05</button>
+        <button class="btn small" data-act="readUnk" data-u="ff08">FF08</button>
+        <button class="btn small" data-act="readUnk" data-u="ff09">FF09</button>
+        <button class="btn small" data-act="readUnk" data-u="ff0a">FF0A</button>
+        <button class="btn small" data-act="readUnk" data-u="ff12">FF12</button>
+        <button class="btn small" data-act="readAllUnk">Alle lesen</button>
+      </div>
+      <div id="unkOut" class="outbox mono">–</div>
+    </div>
+    <div class="card">
+      <h3>Textbefehl (EE08)</h3>
+      <label class="lbl" for="cmdInput">Befehl</label>
+      <input id="cmdInput" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" value="set SnoozeInterval 900">
+      <button class="btn small" style="margin-top:12px" data-act="cmdSend">Senden</button>
+      <div id="cmdOut" class="outbox mono">–</div>
+    </div>
+    <div class="card">
+      <h3>Entwicklerlog</h3>
+      <pre id="log" class="log mono" aria-label="Log"></pre>
+      <div class="row">
+        <button class="btn small" data-act="logCopy">Kopieren</button>
+        <button class="btn small" data-act="logClear">Leeren</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="note">Reihenfolge der Wochentage noch unbestätigt. Angenommen: Maskenstelle 1 = Sonntag, 2 = Montag … 7 = Samstag (Konstante <span class="mono">DAY_ORDER</span> im Code).</p>
+      <button class="btn small" data-act="closeTest">Testbereich schließen</button>
+    </div>
+  </div>
+
+  <p class="foot">Shake:Up Steuerung – nur in Chrome auf Android mit Bluetooth.</p>
+</div>
+
+<nav id="bar" class="bar" aria-label="Hauptaktion"><div class="in" id="barIn"></div></nav>
+
+<div id="backdrop" data-act="sheetCancel"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="grab"></div>
+  <h3 id="sheetTitle">Wecker</h3>
+  <label class="lbl" for="timeInput" style="margin-top:0">Uhrzeit</label>
+  <input id="timeInput" class="timeinput" type="time" step="60" required>
+  <span class="lbl">Wochentage</span>
+  <div id="dayChips" class="dayrow"></div>
+  <div id="presets" class="chips" style="margin-top:10px">
+    <button data-act="preset" data-p="work">Werktags</button>
+    <button data-act="preset" data-p="all">Täglich</button>
+    <button data-act="preset" data-p="weekend">Wochenende</button>
+  </div>
+  <span class="lbl">Dauer</span>
+  <div id="durChips" class="seg dur"></div>
+  <div class="switchrow"><span>Wecker aktiv</span><button id="sheetOn" class="sw" role="switch" aria-checked="true" aria-label="Wecker aktiv" data-act="sheetOn"></button></div>
+  <div class="actions">
+    <button class="btn" data-act="sheetCancel">Abbrechen</button>
+    <button class="btn primary" id="sheetSave" data-act="sheetSave">Speichern</button>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* PURE:START */
+// Maskenindex i (0..6) -> JS-Wochentag (0 = Sonntag). Hier umdrehbar, falls die Reihenfolge nicht stimmt.
+const DAY_ORDER = [0, 1, 2, 3, 4, 5, 6];
+const DAY_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];   // nach JS-Wochentag
+const DISPLAY_DAYS = [1, 2, 3, 4, 5, 6, 0];                      // Anzeige Montag zuerst
+const SLOT_COUNT = 64;
+const enc = new TextEncoder();
+const dec = new TextDecoder('utf-8');
+const pad = n => String(n).padStart(2, '0');
+const maskIndexOf = jsDay => DAY_ORDER.indexOf(jsDay);
+
+function maskFromDays(days) {
+  const set = new Set(days);
+  return DAY_ORDER.map(d => (set.has(d) ? 'Y' : 'N')).join('');
+}
+function daysFromMask(mask) {
+  return DAY_ORDER.filter((d, i) => mask[i] === 'Y');
+}
+function maskLabel(mask) {
+  const days = daysFromMask(mask).sort();
+  const key = days.join('');
+  if (key === '0123456') return 'Täglich';
+  if (key === '12345') return 'Werktags';
+  if (key === '06') return 'Wochenende';
+  if (!days.length) return 'Kein Tag';
+  return DISPLAY_DAYS.filter(d => days.includes(d)).map(d => DAY_SHORT[d]).join(' ');
+}
+
+function parseAlarmList(text) {
+  const out = [];
+  const re = /Alarm(\d+)\s+(?:(\d{1,2}):(\d{1,2})\s+([YN]{7})\s+(Alarm_ON|Alarm_OFF)\s+(\d+)s|is\s+Null)/g;
+  let m;
+  while ((m = re.exec(String(text || ''))) !== null) {
+    if (m[2] === undefined) out.push({ slot: +m[1], empty: true });
+    else out.push({ slot: +m[1], empty: false, h: +m[2], m: +m[3], mask: m[4], on: m[5] === 'Alarm_ON', dur: +m[6] });
+  }
+  return out;
+}
+
+function formatAlarmCommand(a) {
+  return `set Alarm${a.slot} ${pad(a.h)}:${pad(a.m)} ${a.mask} ${a.on ? 'Alarm_ON' : 'Alarm_OFF'} ${a.dur}`;
+}
+
+function formatClock(d) {
+  return `${d.getFullYear()} ${pad(d.getMonth() + 1)} ${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${d.getDay()}`;
+}
+
+function nextAlarm(alarms, now = new Date()) {
+  let best = null;
+  for (const a of alarms) {
+    if (a.empty || !a.on) continue;
+    for (let d = 0; d <= 7; d++) {
+      const c = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, a.h, a.m, 0, 0);
+      if (c <= now) continue;
+      if (a.mask[maskIndexOf(c.getDay())] !== 'Y') continue;
+      if (!best || c < best.when) best = { alarm: a, when: c, ms: c - now };
+      break;
+    }
+  }
+  return best;
+}
+
+function formatRemaining(ms) {
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return 'in weniger als 1 Min';
+  const days = Math.floor(min / 1440), hours = Math.floor((min % 1440) / 60), mins = min % 60;
+  if (days) return `in ${days} ${days === 1 ? 'Tag' : 'Tagen'}${hours ? ` ${hours} Std` : ''}`;
+  if (hours) return `in ${hours} Std ${mins} Min`;
+  return `in ${mins} Min`;
+}
+
+const hexOf = u8 => Array.from(u8, b => b.toString(16).padStart(2, '0')).join(' ');
+const asciiOf = u8 => Array.from(u8, b => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('');
+
+window.__shakeup = { DAY_ORDER, parseAlarmList, formatAlarmCommand, formatClock, nextAlarm, formatRemaining, maskFromDays, maskLabel, hexOf, asciiOf };
+/* PURE:END */
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const BT_OK = typeof navigator !== 'undefined' && !!navigator.bluetooth;
+
+/* ---------- Log ---------- */
+const logLines = [];
+function addLog(dir, label, data) {
+  let hex, asc;
+  if (data instanceof Uint8Array) { hex = hexOf(data); asc = asciiOf(data); }
+  else { asc = String(data); hex = hexOf(enc.encode(asc)); }
+  const t = new Date();
+  const ts = `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}.${String(t.getMilliseconds()).padStart(3, '0')}`;
+  logLines.push(`${ts} ${dir} ${label} [${hex}] "${asc.replace(/\n/g, '\\n')}"`);
+  if (logLines.length > 400) logLines.shift();
+  const box = $('log');
+  if (box && !$('testBody').hidden) { box.textContent = logLines.join('\n'); box.scrollTop = box.scrollHeight; }
+}
+
+/* ---------- BLE-Schicht (echt) ---------- */
+class RealLink {
+  constructor(dev) {
+    this.dev = dev; this.hooks = {}; this.cache = new Map();
+    this.queue = Promise.resolve(); this.waiter = null; this.server = null;
+    dev.addEventListener('gattserverdisconnected', () => { this.cache.clear(); this.server = null; this.hooks.onDisconnect && this.hooks.onDisconnect(); });
+  }
+  get name() { return this.dev.name || 'SHAKE:UP'; }
+  static async choose() {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'SHAKE' }], optionalServices: [0x00ff, 0x00ee] });
+    return new RealLink(dev);
+  }
+  static async known() {
+    if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return [];
+    const devs = await navigator.bluetooth.getDevices();
+    return devs.filter(d => (d.name || '').toUpperCase().startsWith('SHAKE')).map(d => new RealLink(d));
+  }
+  enqueue(fn) { const run = this.queue.then(fn); this.queue = run.catch(() => {}); return run; }
+  waitAdvert(ms) {
+    if (!this.dev.watchAdvertisements) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const ac = new AbortController();
+      const done = () => { clearTimeout(to); this.dev.removeEventListener('advertisementreceived', h); ac.abort(); };
+      const h = () => { done(); resolve(); };
+      const to = setTimeout(() => { done(); reject(new Error('timeout')); }, ms);
+      this.dev.addEventListener('advertisementreceived', h);
+      this.dev.watchAdvertisements({ signal: ac.signal }).catch(e => { done(); reject(e); });
+    });
+  }
+  async connect() {
+    this.cache.clear();
+    this.server = await this.dev.gatt.connect();
+    await this.subscribe(0x00ff, 0xff11, 'FF11', v => this.hooks.log('←', 'FF11 notify', v));
+    await this.subscribe(0x00ee, 0xee08, 'EE08', v => this.onEE08(v));
+  }
+  disconnect() { try { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* ignorieren */ } }
+  async getChar(svc, ch) {
+    const key = svc + ':' + ch;
+    if (this.cache.has(key)) return this.cache.get(key);
+    const s = await this.server.getPrimaryService(svc);
+    const c = await s.getCharacteristic(ch);
+    this.cache.set(key, c);
+    return c;
+  }
+  async subscribe(svc, ch, label, fn) {
+    try {
+      const c = await this.getChar(svc, ch);
+      // Chrome kann nach Reconnect dasselbe Characteristic-Objekt liefern -> alten Listener entfernen, sonst doppelte Notifies
+      this.listeners = this.listeners || new Map();
+      const old = this.listeners.get(label); if (old) old.c.removeEventListener('characteristicvaluechanged', old.h);
+      const h = e => {
+        const dv = e.target.value;
+        fn(new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength)));
+      };
+      c.addEventListener('characteristicvaluechanged', h);
+      this.listeners.set(label, { c, h });
+      await c.startNotifications();
+      this.hooks.log('·', label, 'notifications on');
+    } catch (e) { this.hooks.log('!', label, 'subscribe failed: ' + e.message); }
+  }
+  async _read(svc, ch, label) {
+    const c = await this.getChar(svc, ch);
+    const dv = await c.readValue();
+    const u8 = new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength));
+    this.hooks.log('←', label, u8);
+    return u8;
+  }
+  async _write(svc, ch, u8, label) {
+    const c = await this.getChar(svc, ch);
+    this.hooks.log('→', label, u8);
+    // Original-App nutzt ausschließlich ATT Write Request (mit Antwort) – kein Fallback auf Write Command,
+    // sonst könnten lange Befehle abgeschnitten beim Gerät landen.
+    if (c.writeValueWithResponse) await c.writeValueWithResponse(u8); else await c.writeValue(u8);
+  }
+  read(svc, ch, label) { return this.enqueue(() => this._read(svc, ch, label)); }
+  write(svc, ch, u8, label) { return this.enqueue(() => this._write(svc, ch, u8, label)); }
+  onEE08(v) {
+    this.hooks.log('←', 'EE08 notify', v);
+    const w = this.waiter; if (!w) return;
+    w.buf += dec.decode(v);
+    clearTimeout(w.timer);
+    w.timer = setTimeout(() => { clearTimeout(w.deadline); this.waiter = null; w.resolve(w.buf.trim()); }, 150);
+  }
+  // ---- Schnittstelle (identisch zu MockLink) ----
+  // FF03 liefert 2 Bytes, z. B. 01 64 -> Prozent steht im zweiten Byte (0x64 = 100), wie im FF11-Frame ff 03 cd 01 64
+  async readBattery() { const v = await this.read(0x00ff, 0xff03, 'FF03 Akku'); return v.length >= 2 ? v[1] : v[0]; }
+  async readStrength() { return (await this.read(0x00ff, 0xff06, 'FF06 Stärke'))[0]; }
+  writeStrength(v) { return this.write(0x00ff, 0xff06, new Uint8Array([v]), 'FF06 Stärke'); }
+  vibrate(on) { return this.write(0x00ff, 0xff07, new Uint8Array([on ? 0xff : 0x00]), 'FF07 Test'); }
+  readRaw(uuid16) { return this.read(0x00ff, uuid16, 'FF' + uuid16.toString(16).slice(-2).toUpperCase()); }
+  readDeviceId() { return this.readRaw(0xff12); }
+  async readAlarmChunk(i) { return dec.decode(await this.read(0x00ee, 0xee00 + i, 'EE0' + i + ' Wecker')); }
+  writeClock(date) { return this.write(0x00ee, 0xee09, enc.encode(formatClock(date)), 'EE09 Uhr'); }
+  sendCommand(text) {
+    return this.enqueue(async () => {
+      const w = { buf: '', timer: null, resolve: null, reject: null, deadline: null };
+      const p = new Promise((res, rej) => { w.resolve = res; w.reject = rej; });
+      w.deadline = setTimeout(() => { if (this.waiter === w) this.waiter = null; w.reject(new Error('timeout')); }, 10000);
+      this.waiter = w;
+      try { await this._write(0x00ee, 0xee08, enc.encode(text), 'EE08 Befehl'); }
+      catch (e) { clearTimeout(w.deadline); clearTimeout(w.timer); this.waiter = null; throw e; }
+      return p;
+    });
+  }
+}
+
+/* ---------- Demo-Gerät (gleiche Schnittstelle) ---------- */
+class MockLink {
+  constructor() {
+    this.hooks = {}; this.name = 'SHAKE:UP_DEMO';
+    this.battery = 100; this.strength = 2;
+    this.alarms = [
+      { slot: 0, h: 7, m: 0, mask: 'NYYYYYN', on: true, dur: 30 },
+      { slot: 1, h: 7, m: 15, mask: 'NYYYYYN', on: true, dur: 30 },
+      { slot: 2, h: 23, m: 20, mask: 'YYYYYYY', on: true, dur: 30 }
+    ];
+  }
+  async connect() { await sleep(600); this.hooks.log('←', 'FF11 notify', new Uint8Array([0xff, 0x03, 0xcd, 0x01, 0x64, 0x00, 0xed, 0xed])); }
+  disconnect() {}
+  async readBattery() { await sleep(60); return this.battery; }
+  async readStrength() { await sleep(60); return this.strength; }
+  async writeStrength(v) { await sleep(80); this.strength = v; this.hooks.log('→', 'FF06 Stärke', new Uint8Array([v])); }
+  async vibrate(on) { await sleep(50); this.hooks.log('→', 'FF07 Test', new Uint8Array([on ? 0xff : 0])); }
+  async readRaw(u) {
+    await sleep(60);
+    const v = u === 0xff12 ? new Uint8Array([0xf2, 0x01, 0xe4, 0xb3, 0x23, 0xac, 0x3b, 0xe6, 0x10, 0x00]) : new Uint8Array([0x00]);
+    this.hooks.log('←', 'FF' + u.toString(16).slice(-2).toUpperCase(), v); return v;
+  }
+  readDeviceId() { return this.readRaw(0xff12); }
+  async readAlarmChunk(i) {
+    await sleep(60);
+    const parts = [];
+    for (let s = i * 8; s < i * 8 + 8; s++) {
+      const a = this.alarms.find(x => x.slot === s);
+      parts.push(a ? `Alarm${s} ${a.h}:${a.m} ${a.mask}  ${a.on ? 'Alarm_ON' : 'Alarm_OFF'} ${a.dur}s` : `Alarm${s} is Null `);
+    }
+    const t = parts.join('\n '); this.hooks.log('←', 'EE0' + i + ' Wecker', t); return t;
+  }
+  async writeClock(d) { this.hooks.log('→', 'EE09 Uhr', formatClock(d)); }
+  async sendCommand(text) {
+    await sleep(250); this.hooks.log('→', 'EE08 Befehl', text);
+    let r = 'error: unknown command', m;
+    if ((m = /^set Alarm(\d+) (\d\d):(\d\d) ([YN]{7}) (Alarm_ON|Alarm_OFF) (\d+)$/.exec(text))) {
+      const a = { slot: +m[1], h: +m[2], m: +m[3], mask: m[4], on: m[5] === 'Alarm_ON', dur: +m[6] };
+      this.alarms = this.alarms.filter(x => x.slot !== a.slot).concat(a);
+      r = `ok! AlarmList${Math.floor(a.slot / 8)} is set`;
+    } else if ((m = /^set SnoozeInterval (\d+)$/.exec(text))) r = `ok! SnoozeInterval is set to ${m[1]} second`;
+    this.hooks.log('←', 'EE08 notify', r); return r;
+  }
+}
+
+/* ---------- Zustand ---------- */
+const S = {
+  link: null, state: 'disconnected', demo: false, manual: false, tok: 0, retry: 0,
+  alarms: [], battery: null, strength: null, deviceId: null, snooze: null, clockSync: null,
+  edit: null, saving: false, testTimer: null, testEnd: 0, poll: null, rt: null, unk: new Map()
+};
+try { const v = parseInt(localStorage.getItem('shakeup.snooze'), 10); if (v > 0) S.snooze = v; } catch (e) { /* ignorieren */ }
+window.__shakeup.state = S;
+
+/* ---------- Toast & Fehler ---------- */
+let toastTimer = null;
+function toast(msg, kind = 'ok', ms = 3800) {
+  const t = $('toast'); t.innerHTML = `<div class="${kind === 'err' ? 'err' : ''}">${esc(msg)}</div>`;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.innerHTML = ''; }, ms);
+}
+function friendly(e, what) {
+  const n = (e && e.name) || '', m = (e && e.message) || String(e);
+  if (n === 'NotFoundError' && /cancel|chosen|selected/i.test(m)) return 'Kein Gerät ausgewählt.';
+  if (m === 'timeout') return 'Keine Antwort vom Gerät (Zeitüberschreitung).';
+  if (n === 'NetworkError' || /disconnected|GATT/i.test(m)) return 'Verbindung unterbrochen. Bitte erneut verbinden.';
+  if (n === 'SecurityError' || n === 'NotAllowedError') return 'Bluetooth ist nicht erlaubt. Bitte Berechtigung prüfen.';
+  return `${what}: ${m}`;
+}
+function needConn() { if (S.state !== 'connected') { toast('Nicht verbunden. Tippe unten auf Verbinden.', 'err'); return false; } return true; }
+async function guard(what, fn) {
+  try { return await fn(); } catch (e) { toast(friendly(e, what), 'err', 5000); addLog('!', what, String(e && e.message || e)); return undefined; }
+}
+
+/* ---------- Verbindung ---------- */
+function setState(s) { S.state = s; render(); }
+
+async function connectWith(link, opts = {}) {
+  const tok = ++S.tok;
+  S.link = link; link.hooks = { log: addLog, onDisconnect: onLinkDisconnect };
+  setState('connecting');
+  try {
+    if (opts.wait) { try { await link.waitAdvert(8000); } catch (e) { /* trotzdem versuchen */ } }
+    await link.connect();
+  } catch (e) {
+    if (tok !== S.tok) return false;
+    setState('disconnected');
+    if (!opts.silent) toast(friendly(e, 'Verbindung fehlgeschlagen') + ' Tippe erneut auf Verbinden.', 'err', 6000);
+    if (!S.demo) { S.dropLink = true; }
+    return false;
+  }
+  if (tok !== S.tok) { link.disconnect(); return false; }
+  S.dropLink = false; S.retry = 0;
+  setState('connected');
+  await initDevice();
+  return true;
+}
+
+async function initDevice() {
+  const L = S.link; let failed = 0;
+  const step = async fn => { try { await fn(); } catch (e) { failed++; addLog('!', 'init', e.message || e); } };
+  await step(async () => { await L.writeClock(new Date()); S.clockSync = new Date(); });
+  await step(async () => { S.battery = await L.readBattery(); render(); });
+  await step(async () => { S.strength = await L.readStrength(); render(); });
+  await step(async () => { S.deviceId = await L.readDeviceId(); render(); });
+  await step(loadAlarms);
+  clearInterval(S.poll);
+  S.poll = setInterval(async () => {
+    if (S.state !== 'connected') return;
+    try { S.battery = await S.link.readBattery(); render(); } catch (e) { /* still */ }
+  }, 60000);
+  render();
+  if (failed) toast('Einige Werte konnten nicht gelesen werden. Details im Testbereich.', 'err', 5000);
+}
+
+async function loadAlarms() {
+  const bySlot = new Map();
+  // Wie die Original-App alle 8 Blöcke (64 Plätze) lesen – sonst bleiben Wecker in hohen Plätzen unsichtbar, klingeln aber.
+  for (let i = 0; i < 8; i++) {
+    const parsed = parseAlarmList(await S.link.readAlarmChunk(i));
+    parsed.forEach(a => bySlot.set(a.slot, a));
+    if (i === 0) { S.alarms = [...bySlot.values()].sort((a, b) => a.slot - b.slot); render(); }
+  }
+  S.alarms = [...bySlot.values()].sort((a, b) => a.slot - b.slot);
+  render();
+}
+
+function onLinkDisconnect() {
+  clearInterval(S.poll);
+  if (S.testTimer) { clearInterval(S.testTimer); S.testTimer = null; }
+  if (S.state === 'disconnected') return;
+  setState('disconnected');
+  if (!S.manual && !S.demo) { toast('Verbindung getrennt.', 'err'); scheduleReconnect(); }
+}
+
+function scheduleReconnect() {
+  if (S.retry >= 3 || document.hidden || !S.link) return;
+  const delay = [1500, 4000, 8000][S.retry]; S.retry++;
+  clearTimeout(S.rt);
+  S.rt = setTimeout(async () => {
+    if (S.state !== 'disconnected' || document.hidden || S.manual) return;
+    const ok = await connectWith(S.link, { silent: true, wait: true });
+    if (ok) toast('Wieder verbunden.');
+    else if (S.link) { S.dropLink = false; scheduleReconnect(); }
+  }, delay);
+}
+
+async function onConnect() {
+  if (S.state === 'connecting') { S.tok++; S.manual = true; try { S.link && S.link.disconnect(); } catch (e) {} setState('disconnected'); return; }
+  if (!BT_OK) { toast('Bitte in Chrome auf Android öffnen.', 'err'); return; }
+  S.manual = false; S.retry = 0; clearTimeout(S.rt);
+  let link = S.link && !S.demo && !S.dropLink ? S.link : null;
+  if (!link) {
+    try { link = await RealLink.choose(); }
+    catch (e) { toast(friendly(e, 'Gerätesuche'), e.name === 'NotFoundError' ? 'ok' : 'err'); return; }
+  }
+  await connectWith(link);
+}
+
+async function startDemo() {
+  S.demo = true; S.manual = false; S.alarms = []; S.battery = null;
+  await connectWith(new MockLink());
+}
+
+function onDisconnectClick() {
+  S.manual = true; clearTimeout(S.rt); S.tok++;
+  stopTestLocal();
+  try { S.link && S.link.disconnect(); } catch (e) {}
+  if (S.demo) { S.demo = false; S.link = null; S.alarms = []; S.battery = null; S.strength = null; S.deviceId = null; }
+  setState('disconnected');
+}
+
+async function autoReconnect() {
+  if (!BT_OK) return;
+  let list = [];
+  try { list = await RealLink.known(); } catch (e) { return; }
+  if (!list.length || S.state !== 'disconnected' || S.demo) return;
+  await connectWith(list[0], { silent: true, wait: true });
+}
+
+/* ---------- Aktionen ---------- */
+async function sendOk(cmd) {
+  const reply = await S.link.sendCommand(cmd);
+  // Toleriert vorangestellte, unaufgeforderte Notifies (z. B. "ShakeUp_String Notif")
+  if (!/^ok|ok!/i.test(reply)) throw new Error('Gerät antwortet: ' + reply);
+  return reply;
+}
+function upsertAlarm(a) {
+  const full = { ...a, empty: false };
+  S.alarms = S.alarms.filter(x => x.slot !== a.slot).concat(full).sort((x, y) => x.slot - y.slot);
+}
+async function toggleAlarm(slot) {
+  if (!needConn()) return;
+  const cur = S.alarms.find(a => a.slot === slot); if (!cur) return;
+  const next = { ...cur, on: !cur.on };
+  const r = await guard('Wecker schalten', async () => { await sendOk(formatAlarmCommand(next)); return true; });
+  if (r) { upsertAlarm(next); toast(next.on ? 'Wecker eingeschaltet.' : 'Wecker ausgeschaltet.'); }
+  render();
+}
+async function setStrength(v) {
+  if (!needConn()) return;
+  const r = await guard('Stärke setzen', async () => { await S.link.writeStrength(v); return true; });
+  if (r) { S.strength = v; toast(`Stärke ${v} gespeichert.`); }
+  render();
+}
+async function setSnooze(min) {
+  if (!needConn()) return;
+  const r = await guard('Schlummern', async () => { await sendOk(`set SnoozeInterval ${min * 60}`); return true; });
+  if (r) { S.snooze = min * 60; try { localStorage.setItem('shakeup.snooze', String(S.snooze)); } catch (e) {} toast(`Schlummern: ${min} Minuten.`); }
+  render();
+}
+
+/* Probevibration */
+async function startTest() {
+  if (!needConn() || S.testTimer) return;
+  const ok = await guard('Probevibration', async () => { await S.link.vibrate(true); return true; });
+  if (!ok) return;
+  S.testEnd = Date.now() + 3000;
+  S.testTimer = setInterval(() => { if (Date.now() >= S.testEnd) stopTest(); else renderVibTest(); }, 200);
+  renderVibTest();
+}
+function stopTestLocal() { clearInterval(S.testTimer); S.testTimer = null; renderVibTest(); }
+async function stopTest() {
+  stopTestLocal();
+  if (S.state === 'connected') await guard('Vibration stoppen', async () => { await S.link.vibrate(false); });
+}
+
+/* Bearbeiten-Sheet */
+function openSheet(slot) {
+  if (!needConn()) return;
+  let a = S.alarms.find(x => x.slot === slot && !x.empty);
+  let isNew = false;
+  if (!a) {
+    isNew = true;
+    const used = new Set(S.alarms.filter(x => !x.empty).map(x => x.slot));
+    let free = -1; for (let i = 0; i < SLOT_COUNT; i++) if (!used.has(i)) { free = i; break; }
+    if (free < 0) { toast('Alle Wecker-Plätze sind belegt.', 'err'); return; }
+    a = { slot: free, h: 7, m: 0, mask: maskFromDays([1, 2, 3, 4, 5]), on: true, dur: 30 };
+  }
+  S.edit = { ...a, isNew };
+  $('sheetTitle').textContent = isNew ? 'Neuer Wecker' : 'Wecker bearbeiten';
+  $('timeInput').value = `${pad(a.h)}:${pad(a.m)}`;
+  renderSheet();
+  $('backdrop').classList.add('open'); $('sheet').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() {
+  S.edit = null; $('backdrop').classList.remove('open'); $('sheet').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function renderSheet() {
+  const e = S.edit; if (!e) return;
+  $('dayChips').innerHTML = DISPLAY_DAYS.map(d =>
+    `<button data-act="day" data-d="${d}" aria-pressed="${e.mask[maskIndexOf(d)] === 'Y'}">${DAY_SHORT[d]}</button>`).join('');
+  const durs = [30, 60, 120]; if (!durs.includes(e.dur)) durs.push(e.dur);
+  $('durChips').style.gridTemplateColumns = `repeat(${durs.length},1fr)`;
+  $('durChips').innerHTML = durs.map(s =>
+    `<button data-act="dur" data-s="${s}" aria-pressed="${e.dur === s}"><b>${s} Sek.</b></button>`).join('');
+  $('sheetOn').setAttribute('aria-checked', String(e.on));
+  $('sheetSave').disabled = S.saving;
+}
+async function saveSheet() {
+  const e = S.edit; if (!e || S.saving) return;
+  const mt = /^(\d{1,2}):(\d{2})/.exec($('timeInput').value);
+  if (!mt) { toast('Bitte eine Uhrzeit wählen.', 'err'); return; }
+  if (!/Y/.test(e.mask)) { toast('Bitte mindestens einen Wochentag wählen.', 'err'); return; }
+  const a = { slot: e.slot, h: +mt[1], m: +mt[2], mask: e.mask, on: e.on, dur: e.dur };
+  S.saving = true; renderSheet();
+  const r = await guard('Wecker speichern', async () => { await sendOk(formatAlarmCommand(a)); return true; });
+  S.saving = false;
+  if (r) { upsertAlarm(a); closeSheet(); toast('Wecker gespeichert.'); } else renderSheet();
+  render();
+}
+
+/* Testbereich */
+const hexLine = u8 => `${hexOf(u8)}   "${asciiOf(u8)}"`;
+async function rawReadStrength() {
+  const v = await guard('Lesen FF06', () => S.link.readStrength());
+  if (v !== undefined) $('rawOut').textContent = `FF06 zurückgelesen: ${v}`;
+}
+async function rawWriteVal(v) {
+  if (!needConn()) return;
+  if (!Number.isInteger(v) || v < 0 || v > 255) { toast('Bitte eine Zahl von 0 bis 255 eingeben.', 'err'); return; }
+  const ok = await guard('Schreiben FF06', async () => { await S.link.writeStrength(v); return true; });
+  if (ok) { $('rawOut').textContent = `FF06 = ${v} geschrieben.`; await rawReadStrength(); }
+}
+async function readUnk(key) {
+  if (!needConn()) return;
+  const id = parseInt(key.replace(/^ff/i, ''), 16) + 0xff00;
+  const v = await guard('Lesen ' + key.toUpperCase(), () => S.link.readRaw(id));
+  S.unk.set(key.toUpperCase(), v ? hexLine(v) : 'Fehler beim Lesen');
+  $('unkOut').textContent = [...S.unk].map(([k, t]) => `${k}: ${t}`).join('\n');
+}
+async function sendConsole() {
+  if (!needConn()) return;
+  const cmd = $('cmdInput').value.trim(); if (!cmd) return;
+  $('cmdOut').textContent = `→ ${cmd}\n… warte auf Antwort`;
+  try { const r = await S.link.sendCommand(cmd); $('cmdOut').textContent = `→ ${cmd}\n← ${r}`; }
+  catch (e) { $('cmdOut').textContent = `→ ${cmd}\n! ${friendly(e, 'Fehler')}`; }
+}
+async function copyLog() {
+  const text = logLines.join('\n');
+  try { await navigator.clipboard.writeText(text); toast('Log kopiert.'); }
+  catch (e) {
+    try { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Log kopiert.'); }
+    catch (e2) { toast('Kopieren nicht möglich.', 'err'); }
+  }
+}
+
+/* ---------- Rendering ---------- */
+function render() { renderPill(); renderHero(); renderAlarms(); renderStrength(); renderVibTest(); renderSnooze(); renderInfo(); renderBar(); }
+
+function renderPill() {
+  const map = { connected: ['ok', S.demo ? 'Demo' : 'Verbunden'], connecting: ['warn', 'Verbinde…'], disconnected: ['bad', 'Getrennt'] };
+  const [c, t] = map[S.state];
+  $('pill').className = 'pill ' + c; $('pill').innerHTML = `<span class="dot"></span>${t}`;
+}
+
+function renderHero() {
+  let html = '';
+  const conn = S.state === 'connected';
+  if (conn) {
+    const n = nextAlarm(S.alarms);
+    if (n) html = `<div class="label">Nächster Wecker</div><div class="big">${DAY_SHORT[n.when.getDay()]} ${pad(n.alarm.h)}:${pad(n.alarm.m)}</div><div class="sub">${formatRemaining(n.ms)}</div>`;
+    else html = `<div class="label">Nächster Wecker</div><div class="big mid">Kein Wecker aktiv</div><div class="sub">Lege unten einen neuen Wecker an.</div>`;
+    if (S.battery != null) {
+      const cls = S.battery < 15 ? 'low' : S.battery < 30 ? 'mid' : '';
+      html += `<div class="batt ${cls}"><span>Akku</span><div class="meter" role="img" aria-label="Akku ${S.battery} Prozent"><i style="width:${Math.min(100, S.battery)}%"></i></div><span>${S.battery} %</span></div>`;
+    }
+    if (S.demo) html += `<div class="note">Demo-Modus – kein echtes Gerät verbunden.</div>`;
+  } else if (!BT_OK) {
+    html = `<div class="label">Bluetooth nicht verfügbar</div><div class="big mid">Bitte in Chrome auf Android öffnen</div><div class="sub">Dieser Browser unterstützt kein Web Bluetooth.</div><button class="linkbtn" data-act="demo">Demo ansehen</button>`;
+  } else if (S.state === 'connecting') {
+    html = `<div class="label">Shake:Up</div><div class="big mid">Verbinde…</div><div class="sub">Das Gerät wird gesucht. Einen Moment bitte.</div>`;
+  } else {
+    html = `<div class="label">Shake:Up</div><div class="big mid">Nicht verbunden</div><div class="sub">Schalte das Gerät ein und tippe unten auf Verbinden.</div><button class="linkbtn" data-act="demo">Demo ansehen</button>`;
+  }
+  $('hero').innerHTML = html;
+}
+
+function renderAlarms() {
+  const list = S.alarms.filter(a => !a.empty);
+  if (!list.length) {
+    $('alarms').innerHTML = `<div class="card empty">${S.state === 'connected' ? 'Noch kein Wecker angelegt.' : 'Verbinde dein Shake:Up, um die Wecker zu sehen.'}</div>`;
+    return;
+  }
+  $('alarms').innerHTML = list.map(a => {
+    const time = `${pad(a.h)}:${pad(a.m)}`;
+    const days = DISPLAY_DAYS.map(d => `<span class="dchip ${a.mask[maskIndexOf(d)] === 'Y' ? 'on' : ''}">${DAY_SHORT[d]}</span>`).join('');
+    return `<article class="card alarm ${a.on ? '' : 'off'}">
+      <button class="alarm-main" data-act="editAlarm" data-slot="${a.slot}" aria-label="Wecker ${time}, ${maskLabel(a.mask)}, ${a.on ? 'an' : 'aus'}. Bearbeiten">
+        <span class="time">${time}</span><span class="days">${days}</span>
+        <span class="meta">${a.on ? 'An' : 'Aus'} · ${maskLabel(a.mask)} · ${a.dur} Sek.</span></button>
+      <button class="sw" role="switch" aria-checked="${a.on}" aria-label="Wecker ${time} ${a.on ? 'ausschalten' : 'einschalten'}" data-act="toggleAlarm" data-slot="${a.slot}"></button>
+    </article>`;
+  }).join('');
+}
+
+function renderStrength() {
+  const labels = ['sanft', 'leicht', 'mittel', 'stark', 'kräftig'];
+  const dis = S.state === 'connected' ? '' : 'disabled';
+  $('strength').innerHTML = labels.map((l, i) =>
+    `<button data-act="strength" data-v="${i + 1}" aria-pressed="${S.strength === i + 1}" ${dis}><b>${i + 1}</b><span>${l}</span></button>`).join('');
+}
+
+function renderVibTest() {
+  const el = $('vibTest'); if (!el) return;
+  if (S.testTimer) {
+    const left = Math.max(0, Math.ceil((S.testEnd - Date.now()) / 1000));
+    el.innerHTML = `<div class="count" role="status"><span>Vibriert …</span><strong>noch ${left} s</strong></div><button class="btn danger block" data-act="stopTest">Stopp</button>`;
+  } else {
+    el.innerHTML = `<button class="btn primary block" data-act="startTest" ${S.state === 'connected' ? '' : 'disabled'}>Probevibration</button>`;
+  }
+}
+
+function renderSnooze() {
+  const dis = S.state === 'connected' ? '' : 'disabled';
+  $('snoozeCard').innerHTML = `<div class="seg four" role="group" aria-label="Schlummerdauer">${[5, 10, 15, 20].map(m =>
+    `<button data-act="snooze" data-m="${m}" aria-pressed="${S.snooze === m * 60}" ${dis}><b>${m}</b><span>Min.</span></button>`).join('')}</div>
+    <p class="hint">${S.snooze ? 'Zuletzt gewählt: ' + S.snooze / 60 + ' Min.' : 'Der aktuelle Wert lässt sich vom Gerät nicht auslesen.'}</p>`;
+}
+
+function renderInfo() {
+  const conn = S.state === 'connected';
+  const rows = [
+    ['Gerät', S.link ? esc(S.link.name) : '–'],
+    ['Geräte-ID', S.deviceId ? `<span class="mono">${hexOf(S.deviceId)}</span>` : '–'],
+    ['Akku', S.battery != null ? S.battery + ' %' : '–'],
+    ['Uhrzeit gestellt', S.clockSync ? `${pad(S.clockSync.getHours())}:${pad(S.clockSync.getMinutes())} Uhr` : '–']
+  ];
+  $('info').innerHTML = rows.map(([k, v]) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('') +
+    (conn ? `<button class="btn block" style="margin-top:12px" data-act="disconnect">${S.demo ? 'Demo beenden' : 'Verbindung trennen'}</button>` : '');
+}
+
+function renderBar() {
+  let b;
+  if (S.state === 'connected') b = `<button class="btn primary" data-act="newAlarm">+ Neuer Wecker</button>`;
+  else if (S.state === 'connecting') b = `<button class="btn" data-act="connect">Abbrechen</button>`;
+  else b = `<button class="btn primary" data-act="connect" ${BT_OK ? '' : 'disabled'}>Verbinden</button>`;
+  $('barIn').innerHTML = b;
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const d = el.dataset;
+  switch (d.act) {
+    case 'connect': onConnect(); break;
+    case 'demo': startDemo(); break;
+    case 'disconnect': onDisconnectClick(); break;
+    case 'newAlarm': openSheet(-1); break;
+    case 'editAlarm': openSheet(+d.slot); break;
+    case 'toggleAlarm': toggleAlarm(+d.slot); break;
+    case 'strength': setStrength(+d.v); break;
+    case 'snooze': setSnooze(+d.m); break;
+    case 'startTest': startTest(); break;
+    case 'stopTest': stopTest(); break;
+    case 'sheetCancel': closeSheet(); break;
+    case 'sheetSave': saveSheet(); break;
+    case 'sheetOn': if (S.edit) { S.edit.on = !S.edit.on; renderSheet(); } break;
+    case 'day': if (S.edit) { const i = maskIndexOf(+d.d); const c = S.edit.mask.split(''); c[i] = c[i] === 'Y' ? 'N' : 'Y'; S.edit.mask = c.join(''); renderSheet(); } break;
+    case 'preset': if (S.edit) { S.edit.mask = maskFromDays(d.p === 'work' ? [1, 2, 3, 4, 5] : d.p === 'weekend' ? [6, 0] : [0, 1, 2, 3, 4, 5, 6]); renderSheet(); } break;
+    case 'dur': if (S.edit) { S.edit.dur = +d.s; renderSheet(); } break;
+    case 'openTest': $('testGate').hidden = true; $('testBody').hidden = false; $('log').textContent = logLines.join('\n'); break;
+    case 'closeTest': $('testBody').hidden = true; $('testGate').hidden = false; break;
+    case 'rawZero': rawWriteVal(0); break;
+    case 'rawRead': if (needConn()) rawReadStrength(); break;
+    case 'rawWrite': rawWriteVal(parseInt($('rawVal').value, 10)); break;
+    case 'readUnk': readUnk(d.u); break;
+    case 'readAllUnk': (async () => { for (const k of ['ff04', 'ff05', 'ff08', 'ff09', 'ff0a', 'ff12']) await readUnk(k); })(); break;
+    case 'cmdSend': sendConsole(); break;
+    case 'logCopy': copyLog(); break;
+    case 'logClear': logLines.length = 0; $('log').textContent = ''; break;
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.edit) closeSheet(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (S.testTimer) stopTest(); return; }
+  render();
+  if (S.state === 'disconnected' && S.link && !S.manual && !S.demo) { S.retry = 0; scheduleReconnect(); }
+});
+window.addEventListener('pagehide', () => { if (S.testTimer) stopTest(); });
+setInterval(() => { if (!document.hidden && S.state === 'connected') renderHero(); }, 30000);
+
+/* ---------- Start ---------- */
+render();
+if (/[?&]demo\b/.test(location.search)) startDemo(); else autoReconnect();
+})();
+</script>
+</body>
+</html>
