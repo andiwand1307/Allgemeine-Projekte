@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0f1f">
+<meta name="color-scheme" content="dark">
+<title>Shake:Up</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{
+  --bg:#0a0f1f; --card:#151c3a; --card2:#1e2750; --line:#34407a;
+  --text:#f4f6ff; --muted:#c3cbea; --accent:#9ab9ff; --accent2:#bfa8ff; --on-accent:#0a0f1f;
+  --ok:#6ee7a8; --warn:#ffd27a; --bad:#ff9d9d; --off:#6070a8;
+  --radius:24px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:16px;background:var(--bg);color-scheme:dark;-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;color:var(--text);
+  font-family:system-ui,"Roboto","Segoe UI",sans-serif;font-size:1rem;line-height:1.45;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(120,100,255,.28), transparent 60%),
+    radial-gradient(700px 500px at -10% 20%, rgba(70,130,255,.2), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.app{max-width:560px;margin:0 auto;padding:16px 16px calc(130px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 14px}
+h1{margin:0;font-size:1.75rem;letter-spacing:.2px;font-weight:700}
+h2{margin:30px 4px 12px;font-size:1.25rem;font-weight:650}
+h3{margin:0 0 14px;font-size:1.375rem}
+p{margin:0 0 .6em}
+.pill{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad)}
+.pill.ok .dot{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.pill.warn .dot{background:var(--warn);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.card{background:linear-gradient(180deg,var(--card),#121833);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card + .card{margin-top:12px}
+.hero{border-radius:30px;padding:24px 22px;background:linear-gradient(145deg,#33459c 0%,#52339a 55%,#1f2a62 100%);border:1px solid rgba(255,255,255,.2);box-shadow:0 18px 50px rgba(20,20,80,.5)}
+.hero .label{font-size:1.0625rem;color:#e6eaff;font-weight:500}
+.hero .big{font-size:2.9rem;line-height:1.1;font-weight:750;margin:6px 0 4px;letter-spacing:.5px}
+.hero .big.mid{font-size:2.1rem}
+.hero .sub{font-size:1.25rem;color:#f0f2ff}
+.hero .note{margin-top:10px;color:#f0f2ff}
+.batt{display:flex;align-items:center;gap:12px;margin-top:20px;font-weight:600}
+.batt .meter{flex:1;height:14px;border-radius:8px;background:rgba(0,0,0,.35);overflow:hidden}
+.batt .meter i{display:block;height:100%;border-radius:8px;background:var(--ok);transition:width .6s}
+.batt.mid .bar i{background:var(--warn)} .batt.low .bar i{background:var(--bad)}
+.linkbtn{background:none;border:0;padding:0 4px;min-height:48px;color:#fff;font-weight:650;text-decoration:underline;text-underline-offset:4px;font-size:1.0625rem}
+.btn{min-height:56px;padding:0 22px;border-radius:18px;border:1px solid var(--line);background:var(--card2);font-size:1.125rem;font-weight:650;transition:transform .15s,filter .15s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on-accent);border:0}
+.btn.danger{background:#5a2431;border-color:#ff9d9d}
+.btn.block{width:100%}
+.btn.small{min-height:48px;padding:0 16px;font-size:1rem}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.empty{color:var(--muted);text-align:center;padding:26px 18px}
+/* alarms */
+.alarm{position:relative;padding:0}
+.alarm.off .time,.alarm.off .days{opacity:.65}
+.alarm-main{display:block;width:100%;text-align:left;background:none;border:0;padding:16px 18px 16px;border-radius:var(--radius);min-height:48px}
+.alarm .time{display:block;font-size:2.7rem;font-weight:700;line-height:1.1;letter-spacing:1px;padding-right:88px}
+.alarm .days{display:flex;gap:5px;margin:10px 0 8px}
+.dchip{flex:1;min-width:0;text-align:center;border-radius:12px;padding:5px 0;font-weight:650;border:1px solid var(--line);color:var(--muted)}
+.dchip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.alarm .meta{color:var(--muted)}
+.sw{position:relative;width:72px;height:48px;border-radius:24px;border:0;padding:0;background:var(--off);transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;top:6px;left:6px;width:36px;height:36px;border-radius:50%;background:#fff;transition:transform .22s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.sw[aria-checked="true"]{background:#4f86ff}
+.sw[aria-checked="true"]::after{transform:translateX(24px)}
+.alarm .sw{position:absolute;top:18px;right:16px}
+/* segmented */
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.seg button{min-height:76px;border-radius:18px;border:1px solid var(--line);background:var(--card2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0;transition:background .2s,transform .15s}
+.seg button b{font-size:1.75rem;line-height:1}
+.seg button span{font-size:1rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:var(--on-accent)}
+.seg button[aria-pressed="true"] span{color:var(--on-accent);font-weight:600}
+.seg.four{grid-template-columns:repeat(4,1fr)}
+.seg.four button{min-height:72px}
+.seg.dur{grid-template-columns:repeat(3,1fr)}
+.seg.dur button{min-height:56px}
+.seg.dur button b{font-size:1.125rem}
+.vib{margin-top:16px}
+.count{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:18px;background:rgba(154,185,255,.16);border:1px solid var(--accent);margin-bottom:12px}
+.count strong{font-size:1.5rem}
+.hint{color:var(--muted);margin-top:12px}
+.kv{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.kv:last-of-type{border-bottom:0}
+.kv .k{display:block;color:var(--muted)}
+.kv .v{display:block;font-size:1.125rem;font-weight:600;word-break:break-all}
+.mono{font-family:ui-monospace,"Roboto Mono",Menlo,monospace}
+.warncard{border-color:var(--warn);background:linear-gradient(180deg,#3a3017,#2b2412)}
+.lbl{display:block;margin:18px 2px 8px;color:var(--muted);font-weight:600}
+input[type=text],input[type=number]{width:100%;min-height:52px;border-radius:14px;border:1px solid var(--line);background:#0e1430;padding:0 14px;font-size:1.125rem}
+.outbox{margin-top:12px;padding:12px 14px;border-radius:14px;background:#0e1430;border:1px solid var(--line);white-space:pre-wrap;word-break:break-all;min-height:48px}
+.log{margin:12px 0;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:1rem;background:#070b19;border:1px solid var(--line);border-radius:14px;padding:12px;line-height:1.5}
+.note{color:var(--muted)}
+.foot{margin:34px 4px 0;color:var(--muted);text-align:center}
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:26px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 62%,rgba(10,15,31,0))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:12px}
+.bar .btn{flex:1;min-height:60px;font-size:1.1875rem;box-shadow:0 10px 30px rgba(80,90,220,.35)}
+/* sheet */
+#backdrop{position:fixed;inset:0;background:rgba(2,4,12,.7);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s;z-index:30}
+#backdrop.open{opacity:1;visibility:visible;transition:opacity .25s}
+#sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:94vh;overflow:auto;z-index:31;background:#131a38;border:1px solid var(--line);border-bottom:0;border-radius:30px 30px 0 0;padding:12px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
+#sheet.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.grab{width:48px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.timeinput{display:block;width:100%;min-height:92px;text-align:center;font-size:3.4rem;font-weight:700;border-radius:20px;border:1px solid var(--line);background:#0e1430;color:var(--text);color-scheme:dark;letter-spacing:2px}
+.dayrow{display:flex;gap:5px}
+.dayrow button{flex:1;min-width:48px;min-height:56px;padding:0;border-radius:14px;border:1px solid var(--line);background:var(--card2);font-weight:650}
+.dayrow button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-weight:600}
+.switchrow{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 4px;font-size:1.125rem;font-weight:600}
+.actions{display:flex;gap:12px;margin-top:20px}
+.actions .btn{flex:1}
+/* toast */
+#toast{position:fixed;left:16px;right:16px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center;pointer-events:none}
+#toast div{max-width:520px;padding:14px 20px;border-radius:18px;background:#26305e;border:1px solid var(--accent);color:#fff;font-weight:600;box-shadow:0 12px 40px rgba(0,0,0,.5);animation:rise .25s ease-out}
+#toast div.err{border-color:var(--bad);background:#4a2030}
+@keyframes rise{from{transform:translateY(12px);opacity:0}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Shake:Up</h1>
+    <div id="pill" class="pill" role="status" aria-live="polite"></div>
+  </header>
+
+  <section id="hero" class="hero" aria-live="polite"></section>
+
+  <h2>Wecker</h2>
+  <div id="alarms"></div>
+
+  <h2>Vibration</h2>
+  <div class="card">
+    <div id="strength" class="seg" role="group" aria-label="Vibrationsstärke"></div>
+    <div id="vibTest" class="vib"></div>
+  </div>
+
+  <h2>Schlummern</h2>
+  <div class="card" id="snoozeCard"></div>
+
+  <h2>Geräteinfo</h2>
+  <div class="card" id="info"></div>
+
+  <h2>Testbereich</h2>
+  <section id="testGate" class="card warncard">
+    <p><strong>Nur zum Ausprobieren.</strong> Falls das Gerät sich seltsam verhält: Werksreset – Gerät aus, Schlummertaste gedrückt halten und einschalten, bis die LED 3× rot blinkt.</p>
+    <button class="btn block" data-act="openTest" id="openTestBtn">Testbereich öffnen</button>
+  </section>
+
+  <div id="testBody" hidden>
+    <div class="card">
+      <h3>Stärke roh (FF06)</h3>
+      <div class="row">
+        <button class="btn small" data-act="rawZero">0 schreiben</button>
+        <button class="btn small" data-act="rawRead">Zurücklesen</button>
+      </div>
+      <label class="lbl" for="rawVal">Wert 0–255</label>
+      <input id="rawVal" type="number" inputmode="numeric" min="0" max="255" value="3">
+      <div class="row" style="margin-top:12px">
+        <button class="btn small" data-act="rawWrite">Schreiben</button>
+        <button class="btn small" data-act="startTest">Probevibration</button>
+      </div>
+      <div id="rawOut" class="outbox">–</div>
+    </div>
+    <div class="card">
+      <h3>Unbekannte Merkmale lesen</h3>
+      <div class="row">
+        <button class="btn small" data-act="readUnk" data-u="ff04">FF04</button>
+        <button class="btn small" data-act="readUnk" data-u="ff05">FF05</button>
+        <button class="btn small" data-act="readUnk" data-u="ff08">FF08</button>
+        <button class="btn small" data-act="readUnk" data-u="ff09">FF09</button>
+        <button class="btn small" data-act="readUnk" data-u="ff0a">FF0A</button>
+        <button class="btn small" data-act="readUnk" data-u="ff12">FF12</button>
+        <button class="btn small" data-act="readAllUnk">Alle lesen</button>
+      </div>
+      <div id="unkOut" class="outbox mono">–</div>
+    </div>
+    <div class="card">
+      <h3>Textbefehl (EE08)</h3>
+      <label class="lbl" for="cmdInput">Befehl</label>
+      <input id="cmdInput" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" value="set SnoozeInterval 900">
+      <button class="btn small" style="margin-top:12px" data-act="cmdSend">Senden</button>
+      <div id="cmdOut" class="outbox mono">–</div>
+    </div>
+    <div class="card" id="forgetCard" hidden>
+      <h3>Gerät</h3>
+      <p class="note">Vergisst das gespeicherte Shake:Up. Beim nächsten Verbinden wählst du ein Gerät neu aus.</p>
+      <button class="btn small" data-act="forgetDevice">Anderes Gerät wählen</button>
+    </div>
+    <div class="card">
+      <h3>Entwicklerlog</h3>
+      <pre id="log" class="log mono" aria-label="Log"></pre>
+      <div class="row">
+        <button class="btn small" data-act="logCopy">Kopieren</button>
+        <button class="btn small" data-act="logClear">Leeren</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="note">Reihenfolge der Wochentage noch unbestätigt. Angenommen: Maskenstelle 1 = Sonntag, 2 = Montag … 7 = Samstag (Konstante <span class="mono">DAY_ORDER</span> im Code).</p>
+      <button class="btn small" data-act="closeTest">Testbereich schließen</button>
+    </div>
+  </div>
+
+  <p class="foot">Shake:Up Steuerung – nur in Chrome auf Android mit Bluetooth.</p>
+</div>
+
+<nav id="bar" class="bar" aria-label="Hauptaktion"><div class="in" id="barIn"></div></nav>
+
+<div id="backdrop" data-act="sheetCancel"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="grab"></div>
+  <h3 id="sheetTitle">Wecker</h3>
+  <label class="lbl" for="timeInput" style="margin-top:0">Uhrzeit</label>
+  <input id="timeInput" class="timeinput" type="time" step="60" required>
+  <span class="lbl">Wochentage</span>
+  <div id="dayChips" class="dayrow"></div>
+  <div id="presets" class="chips" style="margin-top:10px">
+    <button data-act="preset" data-p="work">Werktags</button>
+    <button data-act="preset" data-p="all">Täglich</button>
+    <button data-act="preset" data-p="weekend">Wochenende</button>
+  </div>
+  <span class="lbl">Dauer</span>
+  <div id="durChips" class="seg dur"></div>
+  <div class="switchrow"><span>Wecker aktiv</span><button id="sheetOn" class="sw" role="switch" aria-checked="true" aria-label="Wecker aktiv" data-act="sheetOn"></button></div>
+  <div class="actions">
+    <button class="btn" data-act="sheetCancel">Abbrechen</button>
+    <button class="btn primary" id="sheetSave" data-act="sheetSave">Speichern</button>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

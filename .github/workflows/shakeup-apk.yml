@@ -1,0 +1,84 @@
+name: Shake:Up APK
+
+on:
+  push:
+    paths:
+      - 'shakeup-android/**'
+      - '.github/workflows/shakeup-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shakeup-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shakeup-android
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Capacitor CLI 9 verlangt Node >= 24
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: shakeup-android/package-lock.json
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Reine Funktionen testen
+        run: npm test
+
+      - name: Web-Code bündeln (esbuild)
+        run: npm run build
+
+      - name: Capacitor sync
+        run: npx cap sync android
+
+      - name: APK bauen und signieren (release)
+        working-directory: shakeup-android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: APK umbenennen
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/Shake-Up.apk
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shake-Up-apk
+          path: shakeup-android/dist/Shake-Up.apk
+          if-no-files-found: error
+
+      - name: Release shakeup-latest ersetzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          gh release delete shakeup-latest --yes --cleanup-tag || true
+          gh release create shakeup-latest shakeup-android/dist/Shake-Up.apk \
+            --title "Shake:Up (Build ${{ github.run_number }})" \
+            --notes "Automatisch gebaut aus ${{ github.sha }} (Build ${{ github.run_number }}). APK herunterladen und installieren – bestehende Installation wird aktualisiert." \
+            --target "${{ github.sha }}" \
+            --latest=false

@@ -1,0 +1,15 @@
+{
+  "appId": "de.tietze.shakeup",
+  "appName": "Shake:Up",
+  "webDir": "www",
+  "backgroundColor": "#0a0f1f",
+  "android": {
+    "backgroundColor": "#0a0f1f"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "native"
+    }
+  }
+}

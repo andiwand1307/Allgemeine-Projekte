@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Shake:Up</string>
+    <string name="title_activity_main">Shake:Up</string>
+    <string name="package_name">de.tietze.shakeup</string>
+    <string name="custom_url_scheme">de.tietze.shakeup</string>
+</resources>
