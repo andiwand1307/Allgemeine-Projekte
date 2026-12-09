@@ -1,11 +1,19 @@
 import { Capacitor } from '@capacitor/core';
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Preferences } from '@capacitor/preferences';
+import { Browser } from '@capacitor/browser';
 import {
   DAY_ORDER, DAY_SHORT, DISPLAY_DAYS, SLOT_COUNT, enc, dec, pad, maskIndexOf,
   maskFromDays, maskLabel, parseAlarmList, formatAlarmCommand, formatClock,
-  nextAlarm, formatRemaining, hexOf, asciiOf, uuid128
+  nextAlarm, formatRemaining, hexOf, asciiOf, uuid128,
+  parseFF09, parseFF04, strengthInvalid, parseVersionCode
 } from './pure.js';
+
+/* Version: wird beim Bauen per esbuild-define gesetzt (VERSION_CODE / VERSION_NAME), sonst „dev“ */
+const APP_CODE = typeof __VERSION_CODE__ !== 'undefined' ? __VERSION_CODE__ : 0;
+const APP_NAME = typeof __VERSION_NAME__ !== 'undefined' ? __VERSION_NAME__ : 'dev';
+const REL_API = 'https://api.github.com/repos/andiwand1307/Allgemeine-Projekte/releases/tags/shakeup-latest';
+const APK_URL = 'https://github.com/andiwand1307/Allgemeine-Projekte/releases/download/shakeup-latest/Shake-Up.apk';
 
 (() => {
 const NATIVE = !!(Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -28,7 +36,7 @@ function addLog(dir, label, data) {
   logLines.push(`${ts} ${dir} ${label} [${hex}] "${asc.replace(/\n/g, '\\n')}"`);
   if (logLines.length > 400) logLines.shift();
   const box = $('log');
-  if (box && !$('testBody').hidden) { box.textContent = logLines.join('\n'); box.scrollTop = box.scrollHeight; }
+  if (box && $('tueftler').open) { box.textContent = logLines.join('\n'); box.scrollTop = box.scrollHeight; }
 }
 
 /* ---------- BLE-Schicht (echt) ---------- */
@@ -275,7 +283,7 @@ const Link = NATIVE ? NativeLink : RealLink;
 class MockLink {
   constructor() {
     this.hooks = {}; this.name = 'SHAKE:UP_DEMO';
-    this.battery = 100; this.strength = 2;
+    this.battery = 100; this.strength = 2; this.snoozeSec = 900;
     this.alarms = [
       { slot: 0, h: 7, m: 0, mask: 'NYYYYYN', on: true, dur: 30 },
       { slot: 1, h: 7, m: 15, mask: 'NYYYYYN', on: true, dur: 30 },
@@ -290,7 +298,11 @@ class MockLink {
   async vibrate(on) { await sleep(50); this.hooks.log('→', 'FF07 Test', new Uint8Array([on ? 0xff : 0])); }
   async readRaw(u) {
     await sleep(60);
-    const v = u === 0xff12 ? new Uint8Array([0xf2, 0x01, 0xe4, 0xb3, 0x23, 0xac, 0x3b, 0xe6, 0x10, 0x00]) : new Uint8Array([0x00]);
+    let v;
+    if (u === 0xff12) v = new Uint8Array([0xf2, 0x01, 0xe4, 0xb3, 0x23, 0xac, 0x3b, 0xe6, 0x10, 0x00]);
+    else if (u === 0xff04) v = new Uint8Array([0x00, 0x00, 0x1e, 0x00, this.snoozeSec & 255, this.snoozeSec >> 8, 0x00, 0x00]);
+    else if (u === 0xff09) { const n = new Date(); v = new Uint8Array([n.getFullYear() & 255, n.getFullYear() >> 8, n.getMonth() + 1, n.getDate(), n.getHours(), n.getMinutes(), n.getSeconds(), n.getDay()]); }
+    else v = new Uint8Array([0x00]);
     this.hooks.log('←', 'FF' + u.toString(16).slice(-2).toUpperCase(), v); return v;
   }
   readDeviceId() { return this.readRaw(0xff12); }
@@ -311,7 +323,7 @@ class MockLink {
       const a = { slot: +m[1], h: +m[2], m: +m[3], mask: m[4], on: m[5] === 'Alarm_ON', dur: +m[6] };
       this.alarms = this.alarms.filter(x => x.slot !== a.slot).concat(a);
       r = `ok! AlarmList${Math.floor(a.slot / 8)} is set`;
-    } else if ((m = /^set SnoozeInterval (\d+)$/.exec(text))) r = `ok! SnoozeInterval is set to ${m[1]} second`;
+    } else if ((m = /^set SnoozeInterval (\d+)$/.exec(text))) { this.snoozeSec = +m[1]; r = `ok! SnoozeInterval is set to ${m[1]} second`; }
     this.hooks.log('←', 'EE08 notify', r); return r;
   }
 }
@@ -319,10 +331,12 @@ class MockLink {
 /* ---------- Zustand ---------- */
 const S = {
   link: null, state: 'disconnected', demo: false, manual: false, tok: 0, retry: 0,
-  alarms: [], battery: null, strength: null, deviceId: null, snooze: null, clockSync: null,
+  alarms: [], battery: null, strength: null, deviceId: null, snooze: null, snoozeSrc: null, clockSync: null, devClock: null, tab: 'wecker', upd: { latest: null, checking: false, msg: '' },
   edit: null, saving: false, testTimer: null, testEnd: 0, poll: null, rt: null, unk: new Map()
 };
-try { const v = parseInt(localStorage.getItem('shakeup.snooze'), 10); if (v > 0) S.snooze = v; } catch (e) { /* ignorieren */ }
+try { const v = parseInt(localStorage.getItem('shakeup.snooze'), 10); if (v > 0) { S.snooze = v; S.snoozeSrc = 'app'; } } catch (e) { /* ignorieren */ }
+try { const t = localStorage.getItem('shakeup.tab'); if (t === 'wecker' || t === 'einst') S.tab = t; } catch (e) { /* ignorieren */ }
+try { const v = parseInt(localStorage.getItem('shakeup.updLatest'), 10); if (v > 0) S.upd.latest = v; } catch (e) { /* ignorieren */ }
 window.__shakeup.state = S;
 
 /* ---------- Toast & Fehler ---------- */
@@ -346,7 +360,7 @@ function friendly(e, what) {
   if (n === 'SecurityError' || n === 'NotAllowedError') return 'Bluetooth ist nicht erlaubt. Bitte Berechtigung prüfen.';
   return `${what}: ${m}`;
 }
-function needConn() { if (S.state !== 'connected') { toast('Nicht verbunden. Tippe unten auf Verbinden.', 'err'); return false; } return true; }
+function needConn() { if (S.state !== 'connected') { toast('Nicht verbunden. Tippe auf Verbinden.', 'err'); return false; } return true; }
 async function guard(what, fn) {
   try { return await fn(); } catch (e) { toast(friendly(e, what), 'err', 5000); addLog('!', what, String(e && e.message || e)); return undefined; }
 }
@@ -381,6 +395,12 @@ async function initDevice() {
   await step(async () => { await L.writeClock(new Date()); S.clockSync = new Date(); });
   await step(async () => { S.battery = await L.readBattery(); render(); });
   await step(async () => { S.strength = await L.readStrength(); render(); });
+  // FF04 nur lesen (nie schreiben): Byte 2..3 = vermutlich Weckdauer, Byte 4..5 = vermutlich Schlummerintervall (Sekunden, little-endian)
+  await step(async () => {
+    const f = parseFF04(await L.readRaw(0xff04));
+    if (f && f.snoozeSec >= 60 && f.snoozeSec <= 3600) { S.snooze = f.snoozeSec; S.snoozeSrc = 'device'; render(); }
+  });
+  await step(readDeviceClock);
   await step(async () => { S.deviceId = await L.readDeviceId(); render(); });
   await step(loadAlarms);
   clearInterval(S.poll);
@@ -389,7 +409,14 @@ async function initDevice() {
     try { S.battery = await S.link.readBattery(); render(); } catch (e) { /* still */ }
   }, 60000);
   render();
-  if (failed) toast('Einige Werte konnten nicht gelesen werden. Details im Testbereich.', 'err', 5000);
+  if (failed) toast('Einige Werte konnten nicht gelesen werden. Details unter „Für Tüftler“.', 'err', 5000);
+}
+
+async function readDeviceClock() {
+  const u8 = await S.link.readRaw(0xff09);
+  const c = parseFF09(u8);
+  S.devClock = c ? { ...c, at: new Date() } : null;
+  render();
 }
 
 async function loadAlarms() {
@@ -416,7 +443,7 @@ const RETRY_DELAYS = NATIVE ? [1000, 2500, 5000, 8000, 12000] : [1500, 4000, 800
 function scheduleReconnect() {
   if (document.hidden || !S.link) return;
   if (S.retry >= RETRY_DELAYS.length) {
-    if (NATIVE && S.state === 'disconnected' && !S.manual && !S.demo) toast('Gerät nicht erreichbar. Tippe unten auf Verbinden.', 'err', 6000);
+    if (NATIVE && S.state === 'disconnected' && !S.manual && !S.demo) toast('Gerät nicht erreichbar. Tippe auf Verbinden.', 'err', 6000);
     return;
   }
   const delay = RETRY_DELAYS[S.retry]; S.retry++;
@@ -492,8 +519,63 @@ async function setStrength(v) {
 async function setSnooze(min) {
   if (!needConn()) return;
   const r = await guard('Schlummern', async () => { await sendOk(`set SnoozeInterval ${min * 60}`); return true; });
-  if (r) { S.snooze = min * 60; try { localStorage.setItem('shakeup.snooze', String(S.snooze)); } catch (e) {} toast(`Schlummern: ${min} Minuten.`); }
+  if (r) { S.snooze = min * 60; S.snoozeSrc = 'app'; try { localStorage.setItem('shakeup.snooze', String(S.snooze)); } catch (e) {} toast(`Schlummern: ${min} Minuten.`); }
   render();
+}
+
+async function setClockNow() {
+  if (!needConn()) return;
+  const r = await guard('Uhr stellen', async () => { await S.link.writeClock(new Date()); S.clockSync = new Date(); return true; });
+  if (r) { toast('Uhr gestellt.'); await guard('Uhr lesen', readDeviceClock); }
+  render();
+}
+async function reconnectNow() {
+  if (S.demo) return;
+  if (S.state !== 'disconnected') { S.manual = true; clearTimeout(S.rt); S.tok++; stopTestLocal(); try { S.link && S.link.disconnect(); } catch (e) {} setState('disconnected'); await sleep(400); }
+  await onConnect();
+}
+
+/* ---------- Tabs ---------- */
+function setTab(t) {
+  S.tab = t; try { localStorage.setItem('shakeup.tab', t); } catch (e) { /* ignorieren */ }
+  renderTabs(); window.scrollTo(0, 0);
+}
+function renderTabs() {
+  $('tab-wecker').hidden = S.tab !== 'wecker'; $('tab-einst').hidden = S.tab !== 'einst';
+  document.querySelectorAll('#nav [data-t]').forEach(b => { if (b.dataset.t === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const upd = S.upd.latest > APP_CODE && APP_CODE > 0;
+  $('updBadge').hidden = !upd;
+}
+
+/* ---------- Updates ---------- */
+async function checkUpdate(manual) {
+  if (S.upd.checking) return;
+  S.upd.checking = true; S.upd.msg = ''; renderApp();
+  try {
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
+    const res = await fetch(REL_API, { headers: { Accept: 'application/vnd.github+json' }, signal: ctl.signal });
+    clearTimeout(to);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const code = parseVersionCode((await res.json()).body);
+    if (code == null) throw new Error('keine Versionsangabe');
+    S.upd.latest = code;
+    try { localStorage.setItem('shakeup.updLatest', String(code)); localStorage.setItem('shakeup.updCheck', String(Date.now())); } catch (e) { /* ignorieren */ }
+    S.upd.msg = code > APP_CODE && APP_CODE > 0 ? '' : 'Du hast die neueste Version.';
+  } catch (e) {
+    S.upd.msg = manual ? 'Suche nicht möglich. Bitte Internetverbindung prüfen.' : '';
+  }
+  S.upd.checking = false; render();
+}
+function autoCheckUpdate() {
+  try {
+    const last = parseInt(localStorage.getItem('shakeup.updCheck'), 10) || 0;
+    if (Date.now() - last < 24 * 3600 * 1000) return;
+  } catch (e) { /* ignorieren */ }
+  checkUpdate(false);
+}
+async function downloadUpdate() {
+  try { if (NATIVE) await Browser.open({ url: APK_URL }); else window.open(APK_URL, '_blank'); }
+  catch (e) { toast('Link konnte nicht geöffnet werden.', 'err'); }
 }
 
 /* Probevibration */
@@ -603,34 +685,38 @@ async function forgetDevice() {
 }
 
 /* ---------- Rendering ---------- */
-function render() { renderPill(); renderHero(); renderAlarms(); renderStrength(); renderVibTest(); renderSnooze(); renderInfo(); renderBar(); }
+function render() { renderTabs(); renderHero(); renderAlarms(); renderStrength(); renderVibTest(); renderDevice(); renderSnooze(); renderClock(); renderApp(); }
 
-function renderPill() {
+function pillHtml() {
   const map = { connected: ['ok', S.demo ? 'Demo' : 'Verbunden'], connecting: ['warn', 'Verbinde…'], disconnected: ['bad', 'Getrennt'] };
   const [c, t] = map[S.state];
-  $('pill').className = 'pill ' + c; $('pill').innerHTML = `<span class="dot"></span>${t}`;
+  return `<span class="pill ${c}" role="status"><span class="dot"></span>${t}</span>`;
 }
 
 function renderHero() {
   let html = '';
   const conn = S.state === 'connected';
+  const bad = conn && strengthInvalid(S.strength);
   if (conn) {
     const n = nextAlarm(S.alarms);
-    if (n) html = `<div class="label">Nächster Wecker</div><div class="big">${DAY_SHORT[n.when.getDay()]} ${pad(n.alarm.h)}:${pad(n.alarm.m)}</div><div class="sub">${formatRemaining(n.ms)}</div>`;
-    else html = `<div class="label">Nächster Wecker</div><div class="big mid">Kein Wecker aktiv</div><div class="sub">Lege unten einen neuen Wecker an.</div>`;
+    html = `<div class="hero-top"><div class="label">Nächster Wecker</div>${pillHtml()}</div>`;
+    if (n) html += `<div class="big">${DAY_SHORT[n.when.getDay()]} ${pad(n.alarm.h)}:${pad(n.alarm.m)}</div><div class="sub">${formatRemaining(n.ms)}</div>`;
+    else html += `<div class="big mid">Kein Wecker aktiv</div><div class="sub">Lege unten einen neuen Wecker an.</div>`;
+    if (bad) html += `<div class="herowarn" role="alert">Stärke steht auf ${S.strength} – der Wecker vibriert nicht! Bitte Stufe wählen.</div>`;
     if (S.battery != null) {
       const cls = S.battery < 15 ? 'low' : S.battery < 30 ? 'mid' : '';
       html += `<div class="batt ${cls}"><span>Akku</span><div class="meter" role="img" aria-label="Akku ${S.battery} Prozent"><i style="width:${Math.min(100, S.battery)}%"></i></div><span>${S.battery} %</span></div>`;
     }
     if (S.demo) html += `<div class="note">Demo-Modus – kein echtes Gerät verbunden.</div>`;
   } else if (!BT_OK) {
-    html = `<div class="label">Bluetooth nicht verfügbar</div><div class="big mid">Bitte in Chrome auf Android öffnen</div><div class="sub">Dieser Browser unterstützt kein Web Bluetooth.</div><button class="linkbtn" data-act="demo">Demo ansehen</button>`;
+    html = `<div class="hero-top"><div class="label">Bluetooth nicht verfügbar</div>${pillHtml()}</div><div class="big mid">Bitte in Chrome auf Android öffnen</div><div class="sub">Dieser Browser unterstützt kein Web Bluetooth.</div><button class="linkbtn" data-act="demo">Demo ansehen</button>`;
   } else if (S.state === 'connecting') {
-    html = `<div class="label">Shake:Up</div><div class="big mid">Verbinde…</div><div class="sub">Das Gerät wird gesucht. Einen Moment bitte.</div>`;
+    html = `<div class="hero-top"><div class="label">Shake:Up</div>${pillHtml()}</div><div class="big mid">Verbinde…</div><div class="sub">Das Gerät wird gesucht. Einen Moment bitte.</div><button class="btn block" data-act="connect">Abbrechen</button>`;
   } else {
-    html = `<div class="label">Shake:Up</div><div class="big mid">Nicht verbunden</div><div class="sub">Schalte das Gerät ein und tippe unten auf Verbinden.</div><button class="linkbtn" data-act="demo">Demo ansehen</button>`;
+    html = `<div class="hero-top"><div class="label">Shake:Up</div>${pillHtml()}</div><div class="big mid">Nicht verbunden</div><div class="sub">Schalte das Gerät ein und tippe auf Verbinden.</div><button class="btn primary block" data-act="connect">Verbinden</button><button class="linkbtn" data-act="demo">Demo ansehen</button>`;
   }
   $('hero').innerHTML = html;
+  $('addBtn').disabled = S.state !== 'connected';
 }
 
 function renderAlarms() {
@@ -653,9 +739,12 @@ function renderAlarms() {
 
 function renderStrength() {
   const labels = ['sanft', 'leicht', 'mittel', 'stark', 'kräftig'];
-  const dis = S.state === 'connected' ? '' : 'disabled';
+  const conn = S.state === 'connected';
+  const dis = conn ? '' : 'disabled';
   $('strength').innerHTML = labels.map((l, i) =>
     `<button data-act="strength" data-v="${i + 1}" aria-pressed="${S.strength === i + 1}" ${dis}><b>${i + 1}</b><span>${l}</span></button>`).join('');
+  $('strengthWarn').innerHTML = conn && strengthInvalid(S.strength)
+    ? `<div class="warnbox" role="alert" style="margin:0 0 14px">Stärke steht auf ${S.strength} – der Wecker vibriert nicht! Bitte Stufe wählen.</div>` : '';
 }
 
 function renderVibTest() {
@@ -668,32 +757,58 @@ function renderVibTest() {
   }
 }
 
+function renderDevice() {
+  const conn = S.state === 'connected';
+  const st = { connected: S.demo ? 'Demo' : 'Verbunden', connecting: 'Verbinde…', disconnected: 'Getrennt' }[S.state];
+  const rows = [
+    ['Name', S.link ? esc(S.link.name) : '–'],
+    ['Verbindung', st],
+    ['Akku', S.battery != null && conn ? S.battery + ' %' : '–']
+  ];
+  const kv = rows.map(([k, v]) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
+  const small = `<p class="small" style="margin:10px 0 0">FF12 (Geräte-ID): ${S.deviceId ? `<span class="mono">${hexOf(S.deviceId)}</span>` : '–'}${NATIVE && S.link && S.link.mtu ? ` · MTU ${S.link.mtu}` : ''}</p>`;
+  let btns = '';
+  if (!S.demo) btns += `<button class="btn small" data-act="reconnect" ${BT_OK ? '' : 'disabled'}>Neu verbinden</button>`;
+  btns += `<button class="btn small" data-act="disconnect" ${S.state === 'disconnected' ? 'disabled' : ''}>${S.demo ? 'Demo beenden' : 'Trennen'}</button>`;
+  if (NATIVE) btns += `<button class="btn small" data-act="forgetDevice">Anderes Gerät wählen</button>`;
+  $('cDevice').innerHTML = `<h3 class="cardh">Gerät</h3>${kv}${small}<div class="row" style="margin-top:14px">${btns}</div>`;
+}
+
 function renderSnooze() {
   const dis = S.state === 'connected' ? '' : 'disabled';
-  $('snoozeCard').innerHTML = `<div class="seg four" role="group" aria-label="Schlummerdauer">${[5, 10, 15, 20].map(m =>
+  const opts = [5, 10, 15, 20];
+  let hint = 'Der aktuelle Wert ließ sich vom Gerät nicht lesen.';
+  if (S.snooze) {
+    const min = S.snooze / 60;
+    const txt = Number.isInteger(min) ? `${min} Min.` : `${S.snooze} Sek.`;
+    hint = S.snoozeSrc === 'device' ? `Aktuell: ${txt} (laut Gerät)` : `Zuletzt gewählt: ${txt}`;
+    if (!opts.includes(min)) hint += ' – passt zu keiner der Stufen oben.';
+  }
+  $('snoozeCard').innerHTML = `<h3 class="cardh">Schlummern</h3><div class="seg four" role="group" aria-label="Schlummerdauer">${opts.map(m =>
     `<button data-act="snooze" data-m="${m}" aria-pressed="${S.snooze === m * 60}" ${dis}><b>${m}</b><span>Min.</span></button>`).join('')}</div>
-    <p class="hint">${S.snooze ? 'Zuletzt gewählt: ' + S.snooze / 60 + ' Min.' : 'Der aktuelle Wert lässt sich vom Gerät nicht auslesen.'}</p>`;
+    <p class="hint">${hint}</p>`;
 }
 
-function renderInfo() {
-  const conn = S.state === 'connected';
-  const rows = [
-    ['Gerät', S.link ? esc(S.link.name) : '–'],
-    ['Geräte-ID', S.deviceId ? `<span class="mono">${hexOf(S.deviceId)}</span>` : '–'],
-    ['Akku', S.battery != null ? S.battery + ' %' : '–'],
-    ...(NATIVE && S.link && S.link.mtu ? [['MTU', String(S.link.mtu)]] : []),
-    ['Uhrzeit gestellt', S.clockSync ? `${pad(S.clockSync.getHours())}:${pad(S.clockSync.getMinutes())} Uhr` : '–']
-  ];
-  $('info').innerHTML = rows.map(([k, v]) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('') +
-    (conn ? `<button class="btn block" style="margin-top:12px" data-act="disconnect">${S.demo ? 'Demo beenden' : 'Verbindung trennen'}</button>` : '');
+function renderClock() {
+  const c = S.devClock;
+  let body = '<p class="small" style="margin:0">Noch nicht gelesen.</p>';
+  if (c) {
+    const diff = Math.round((c.date - c.at) / 60000);
+    body = `<div class="kv"><span class="k">Uhr im Gerät</span><span class="v">${DAY_SHORT[c.weekday]} ${pad(c.day)}.${pad(c.month)}.${c.year}, ${pad(c.h)}:${pad(c.m)}:${pad(c.s)} Uhr</span></div>` +
+      (Math.abs(diff) >= 2 ? `<p class="warnbox" style="margin:10px 0 0">Die Geräteuhr weicht etwa ${Math.abs(diff)} Min. von der Handyzeit ab.</p>` : `<p class="small" style="margin:10px 0 0">Stimmt mit der Handyzeit überein.</p>`);
+  }
+  $('cClock').innerHTML = `<h3 class="cardh">Geräteuhr</h3>${body}<button class="btn block" style="margin-top:14px" data-act="setClock" ${S.state === 'connected' ? '' : 'disabled'}>Uhr jetzt stellen</button>`;
 }
 
-function renderBar() {
-  let b;
-  if (S.state === 'connected') b = `<button class="btn primary" data-act="newAlarm">+ Neuer Wecker</button>`;
-  else if (S.state === 'connecting') b = `<button class="btn" data-act="connect">Abbrechen</button>`;
-  else b = `<button class="btn primary" data-act="connect" ${BT_OK ? '' : 'disabled'}>Verbinden</button>`;
-  $('barIn').innerHTML = b;
+function renderApp() {
+  const u = S.upd, newer = u.latest > APP_CODE && APP_CODE > 0;
+  let line = '';
+  if (u.checking) line = '<p class="updline">Suche …</p>';
+  else if (newer) line = `<p class="updline">Version 1.0.${u.latest} verfügbar</p><button class="btn primary block" style="margin-top:12px" data-act="download">Herunterladen</button>`;
+  else if (u.msg) line = `<p class="updline">${esc(u.msg)}</p>`;
+  $('cApp').innerHTML = `<h3 class="cardh">App &amp; Updates</h3>
+    <div class="kv"><span class="k">Version</span><span class="v">${esc(APP_NAME)}${APP_CODE ? ` (Build ${APP_CODE})` : ''}</span></div>
+    <button class="btn block" style="margin-top:12px" data-act="checkUpdate" ${u.checking ? 'disabled' : ''}>Nach Update suchen</button>${line}`;
 }
 
 /* ---------- Ereignisse ---------- */
@@ -702,6 +817,11 @@ document.addEventListener('click', e => {
   const d = el.dataset;
   switch (d.act) {
     case 'connect': onConnect(); break;
+    case 'tab': setTab(d.t); break;
+    case 'reconnect': reconnectNow(); break;
+    case 'setClock': setClockNow(); break;
+    case 'checkUpdate': checkUpdate(true); break;
+    case 'download': downloadUpdate(); break;
     case 'demo': startDemo(); break;
     case 'disconnect': onDisconnectClick(); break;
     case 'newAlarm': openSheet(-1); break;
@@ -717,8 +837,6 @@ document.addEventListener('click', e => {
     case 'day': if (S.edit) { const i = maskIndexOf(+d.d); const c = S.edit.mask.split(''); c[i] = c[i] === 'Y' ? 'N' : 'Y'; S.edit.mask = c.join(''); renderSheet(); } break;
     case 'preset': if (S.edit) { S.edit.mask = maskFromDays(d.p === 'work' ? [1, 2, 3, 4, 5] : d.p === 'weekend' ? [6, 0] : [0, 1, 2, 3, 4, 5, 6]); renderSheet(); } break;
     case 'dur': if (S.edit) { S.edit.dur = +d.s; renderSheet(); } break;
-    case 'openTest': $('testGate').hidden = true; $('testBody').hidden = false; $('log').textContent = logLines.join('\n'); break;
-    case 'closeTest': $('testBody').hidden = true; $('testGate').hidden = false; break;
     case 'rawZero': rawWriteVal(0); break;
     case 'rawRead': if (needConn()) rawReadStrength(); break;
     case 'rawWrite': rawWriteVal(parseInt($('rawVal').value, 10)); break;
@@ -747,11 +865,9 @@ window.addEventListener('pagehide', () => { if (S.testTimer) stopTest(); });
 setInterval(() => { if (!document.hidden && S.state === 'connected') renderHero(); }, 30000);
 
 /* ---------- Start ---------- */
-if (NATIVE) {
-  document.documentElement.classList.add('native');
-  const foot = document.querySelector('.foot'); if (foot) foot.textContent = 'Shake:Up Steuerung';
-  const forget = $('forgetCard'); if (forget) forget.hidden = false;
-}
+if (NATIVE) document.documentElement.classList.add('native');
+$('tueftler').addEventListener('toggle', () => { if ($('tueftler').open) { $('log').textContent = logLines.join('\n'); } });
 render();
 if (/[?&]demo\b/.test(location.search)) startDemo(); else autoReconnect();
+setTimeout(autoCheckUpdate, 2500);
 })();

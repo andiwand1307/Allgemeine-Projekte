@@ -31,8 +31,8 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.app{max-width:560px;margin:0 auto;padding:16px 16px calc(130px + env(safe-area-inset-bottom))}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 14px}
+.app{max-width:560px;margin:0 auto;padding:12px 16px calc(100px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 12px}
 h1{margin:0;font-size:1.75rem;letter-spacing:.2px;font-weight:700}
 h2{margin:30px 4px 12px;font-size:1.25rem;font-weight:650}
 h3{margin:0 0 14px;font-size:1.375rem}
@@ -50,10 +50,10 @@ p{margin:0 0 .6em}
 .hero .big.mid{font-size:2.1rem}
 .hero .sub{font-size:1.25rem;color:#f0f2ff}
 .hero .note{margin-top:10px;color:#f0f2ff}
-.batt{display:flex;align-items:center;gap:12px;margin-top:20px;font-weight:600}
-.batt .meter{flex:1;height:14px;border-radius:8px;background:rgba(0,0,0,.35);overflow:hidden}
+.batt{display:flex;align-items:center;gap:12px;margin-top:16px;font-weight:600}
+.batt .meter{flex:1;height:8px;border-radius:8px;background:rgba(0,0,0,.35);overflow:hidden}
 .batt .meter i{display:block;height:100%;border-radius:8px;background:var(--ok);transition:width .6s}
-.batt.mid .bar i{background:var(--warn)} .batt.low .bar i{background:var(--bad)}
+.batt.mid .meter i{background:var(--warn)} .batt.low .meter i{background:var(--bad)}
 .linkbtn{background:none;border:0;padding:0 4px;min-height:48px;color:#fff;font-weight:650;text-decoration:underline;text-underline-offset:4px;font-size:1.0625rem}
 .btn{min-height:56px;padding:0 22px;border-radius:18px;border:1px solid var(--line);background:var(--card2);font-size:1.125rem;font-weight:650;transition:transform .15s,filter .15s}
 .btn:active{transform:scale(.97)}
@@ -105,10 +105,6 @@ input[type=text],input[type=number]{width:100%;min-height:52px;border-radius:14p
 .log{margin:12px 0;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:1rem;background:#070b19;border:1px solid var(--line);border-radius:14px;padding:12px;line-height:1.5}
 .note{color:var(--muted)}
 .foot{margin:34px 4px 0;color:var(--muted);text-align:center}
-/* bottom bar */
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:26px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 62%,rgba(10,15,31,0))}
-.bar .in{max-width:560px;margin:0 auto;display:flex;gap:12px}
-.bar .btn{flex:1;min-height:60px;font-size:1.1875rem;box-shadow:0 10px 30px rgba(80,90,220,.35)}
 /* sheet */
 #backdrop{position:fixed;inset:0;background:rgba(2,4,12,.7);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s;z-index:30}
 #backdrop.open{opacity:1;visibility:visible;transition:opacity .25s}
@@ -125,102 +121,144 @@ input[type=text],input[type=number]{width:100%;min-height:52px;border-radius:14p
 .actions{display:flex;gap:12px;margin-top:20px}
 .actions .btn{flex:1}
 /* toast */
-#toast{position:fixed;left:16px;right:16px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center;pointer-events:none}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center;pointer-events:none}
 #toast div{max-width:520px;padding:14px 20px;border-radius:18px;background:#26305e;border:1px solid var(--accent);color:#fff;font-weight:600;box-shadow:0 12px 40px rgba(0,0,0,.5);animation:rise .25s ease-out}
 #toast div.err{border-color:var(--bad);background:#4a2030}
 @keyframes rise{from{transform:translateY(12px);opacity:0}}
+
+.hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.hero .pill{min-height:38px;padding:0 14px;background:rgba(10,15,31,.45);border-color:rgba(255,255,255,.3);font-size:1rem}
+.hero .btn{margin-top:16px}
+.herowarn{margin-top:14px;padding:10px 14px;border-radius:14px;background:#3a3017;border:2px solid var(--warn);color:#fff;font-weight:650}
+.addbtn{margin-top:12px}
+.sub2{color:var(--muted);margin:10px 2px 0}
+.warnbox{margin-top:14px;padding:12px 14px;border-radius:14px;background:#3a3017;border:2px solid var(--warn);color:#fff;font-weight:650}
+.cardh{margin:0 0 12px;font-size:1.25rem;font-weight:700}
+.small{font-size:1rem;color:var(--muted)}
+.dis{opacity:.8}
+.tab-title{margin:0}
+/* tabs & Navigation */
+.tab[hidden]{display:none!important}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#0d1330;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr}
+.nav button{position:relative;min-height:68px;background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);font-size:1rem;font-weight:500;padding:6px 0 4px}
+.nav button svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav button::before{content:"";position:absolute;top:0;left:22%;right:22%;height:4px;border-radius:0 0 4px 4px;background:transparent}
+.nav button[aria-current="page"]{color:#fff;font-weight:800;background:rgba(154,185,255,.14)}
+.nav button[aria-current="page"]::before{background:var(--accent)}
+.nav button[aria-current="page"] svg{stroke:var(--accent);stroke-width:2.5}
+.badge{position:absolute;top:8px;left:calc(50% + 10px);min-width:14px;height:14px;border-radius:7px;background:var(--warn);border:2px solid #0d1330}
+details.tuef>summary{list-style:none;min-height:56px;display:flex;align-items:center;justify-content:space-between;font-size:1.25rem;font-weight:700;cursor:pointer;padding:0 4px}
+details.tuef>summary::-webkit-details-marker{display:none}
+details.tuef>summary::after{content:"▾";font-size:1.5rem}
+details.tuef[open]>summary::after{content:"▴"}
+details.tuef .card{margin-top:12px}
+.updline{font-size:1.125rem;font-weight:650;margin:12px 0 0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <h1>Shake:Up</h1>
-    <div id="pill" class="pill" role="status" aria-live="polite"></div>
-  </header>
+  <main id="tab-wecker" class="tab">
+    <header class="top"><h1>Wecker</h1></header>
+    <section id="hero" class="hero" aria-live="polite"></section>
 
-  <section id="hero" class="hero" aria-live="polite"></section>
+    <h2>Deine Wecker</h2>
+    <div id="alarms"></div>
+    <button id="addBtn" class="btn primary block addbtn" data-act="newAlarm">+ Neuer Wecker</button>
 
-  <h2>Wecker</h2>
-  <div id="alarms"></div>
+    <h2>Weckintensität</h2>
+    <div class="card" id="intensity">
+      <div id="strengthWarn"></div>
+      <div id="strength" class="seg" role="group" aria-label="Weckintensität"></div>
+      <p class="sub2">Gilt für alle Wecker – das Gerät kennt nur eine Stärke.</p>
+      <div id="vibTest" class="vib"></div>
+    </div>
+  </main>
 
-  <h2>Vibration</h2>
-  <div class="card">
-    <div id="strength" class="seg" role="group" aria-label="Vibrationsstärke"></div>
-    <div id="vibTest" class="vib"></div>
-  </div>
+  <main id="tab-einst" class="tab" hidden>
+    <header class="top"><h1>Einstellungen</h1></header>
 
-  <h2>Schlummern</h2>
-  <div class="card" id="snoozeCard"></div>
+    <section class="card" id="cDevice"></section>
+    <section class="card" id="snoozeCard"></section>
+    <section class="card" id="cClock"></section>
+    <section class="card dis" id="cLed" aria-disabled="true">
+      <h3 class="cardh">LED</h3>
+      <p class="small" style="margin:0">LED-Einstellung folgt – das Gerät-Merkmal dafür ist noch nicht entschlüsselt.</p>
+    </section>
+    <section class="card" id="cApp"></section>
+    <section class="card" id="cHelp">
+      <h3 class="cardh">Hilfe</h3>
+      <p><strong>Werksreset:</strong> Gerät ausschalten, die Schlummertaste gedrückt halten und das Gerät dabei einschalten – so lange, bis die LED 3× rot blinkt.</p>
+      <p style="margin:0"><strong>Verbindet nicht?</strong> Beende vorher HT-Connect, denn das Gerät verbindet sich immer nur mit einer App.</p>
+    </section>
 
-  <h2>Geräteinfo</h2>
-  <div class="card" id="info"></div>
-
-  <h2>Testbereich</h2>
-  <section id="testGate" class="card warncard">
-    <p><strong>Nur zum Ausprobieren.</strong> Falls das Gerät sich seltsam verhält: Werksreset – Gerät aus, Schlummertaste gedrückt halten und einschalten, bis die LED 3× rot blinkt.</p>
-    <button class="btn block" data-act="openTest" id="openTestBtn">Testbereich öffnen</button>
-  </section>
-
-  <div id="testBody" hidden>
-    <div class="card">
-      <h3>Stärke roh (FF06)</h3>
-      <div class="row">
-        <button class="btn small" data-act="rawZero">0 schreiben</button>
-        <button class="btn small" data-act="rawRead">Zurücklesen</button>
+    <details class="tuef card" id="tueftler">
+      <summary>Für Tüftler</summary>
+      <div class="card warncard"><p style="margin:0"><strong>Nur zum Ausprobieren.</strong> Hier lässt sich das Gerät auch in einen Zustand bringen, in dem es nicht mehr wie gewohnt funktioniert.</p></div>
+      <div class="card">
+        <h3 class="cardh">Stärke roh (FF06)</h3>
+        <p class="warnbox" style="margin-top:0">Achtung: 0 schaltet die Vibration aus – der Wecker vibriert dann nicht!</p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn small" data-act="rawZero">0 schreiben</button>
+          <button class="btn small" data-act="rawRead">Zurücklesen</button>
+        </div>
+        <label class="lbl" for="rawVal">Wert 0–255</label>
+        <input id="rawVal" type="number" inputmode="numeric" min="0" max="255" value="3">
+        <div class="row" style="margin-top:12px">
+          <button class="btn small" data-act="rawWrite">Schreiben</button>
+          <button class="btn small" data-act="startTest">Probevibration</button>
+        </div>
+        <div id="rawOut" class="outbox">–</div>
       </div>
-      <label class="lbl" for="rawVal">Wert 0–255</label>
-      <input id="rawVal" type="number" inputmode="numeric" min="0" max="255" value="3">
-      <div class="row" style="margin-top:12px">
-        <button class="btn small" data-act="rawWrite">Schreiben</button>
-        <button class="btn small" data-act="startTest">Probevibration</button>
+      <div class="card">
+        <h3 class="cardh">Unbekannte Merkmale lesen</h3>
+        <div class="row">
+          <button class="btn small" data-act="readUnk" data-u="ff04">FF04</button>
+          <button class="btn small" data-act="readUnk" data-u="ff05">FF05</button>
+          <button class="btn small" data-act="readUnk" data-u="ff08">FF08</button>
+          <button class="btn small" data-act="readUnk" data-u="ff09">FF09</button>
+          <button class="btn small" data-act="readUnk" data-u="ff0a">FF0A</button>
+          <button class="btn small" data-act="readUnk" data-u="ff12">FF12</button>
+          <button class="btn small" data-act="readAllUnk">Alle lesen</button>
+        </div>
+        <div id="unkOut" class="outbox mono">–</div>
       </div>
-      <div id="rawOut" class="outbox">–</div>
-    </div>
-    <div class="card">
-      <h3>Unbekannte Merkmale lesen</h3>
-      <div class="row">
-        <button class="btn small" data-act="readUnk" data-u="ff04">FF04</button>
-        <button class="btn small" data-act="readUnk" data-u="ff05">FF05</button>
-        <button class="btn small" data-act="readUnk" data-u="ff08">FF08</button>
-        <button class="btn small" data-act="readUnk" data-u="ff09">FF09</button>
-        <button class="btn small" data-act="readUnk" data-u="ff0a">FF0A</button>
-        <button class="btn small" data-act="readUnk" data-u="ff12">FF12</button>
-        <button class="btn small" data-act="readAllUnk">Alle lesen</button>
+      <div class="card">
+        <h3 class="cardh">Textbefehl (EE08)</h3>
+        <label class="lbl" for="cmdInput" style="margin-top:0">Befehl</label>
+        <input id="cmdInput" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" value="set SnoozeInterval 900">
+        <button class="btn small" style="margin-top:12px" data-act="cmdSend">Senden</button>
+        <div id="cmdOut" class="outbox mono">–</div>
       </div>
-      <div id="unkOut" class="outbox mono">–</div>
-    </div>
-    <div class="card">
-      <h3>Textbefehl (EE08)</h3>
-      <label class="lbl" for="cmdInput">Befehl</label>
-      <input id="cmdInput" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" value="set SnoozeInterval 900">
-      <button class="btn small" style="margin-top:12px" data-act="cmdSend">Senden</button>
-      <div id="cmdOut" class="outbox mono">–</div>
-    </div>
-    <div class="card" id="forgetCard" hidden>
-      <h3>Gerät</h3>
-      <p class="note">Vergisst das gespeicherte Shake:Up. Beim nächsten Verbinden wählst du ein Gerät neu aus.</p>
-      <button class="btn small" data-act="forgetDevice">Anderes Gerät wählen</button>
-    </div>
-    <div class="card">
-      <h3>Entwicklerlog</h3>
-      <pre id="log" class="log mono" aria-label="Log"></pre>
-      <div class="row">
-        <button class="btn small" data-act="logCopy">Kopieren</button>
-        <button class="btn small" data-act="logClear">Leeren</button>
+      <div class="card">
+        <h3 class="cardh">Entwicklerlog</h3>
+        <pre id="log" class="log mono" aria-label="Log"></pre>
+        <div class="row">
+          <button class="btn small" data-act="logCopy">Kopieren</button>
+          <button class="btn small" data-act="logClear">Leeren</button>
+        </div>
       </div>
-    </div>
-    <div class="card">
-      <p class="note">Reihenfolge der Wochentage noch unbestätigt. Angenommen: Maskenstelle 1 = Sonntag, 2 = Montag … 7 = Samstag (Konstante <span class="mono">DAY_ORDER</span> im Code).</p>
-      <button class="btn small" data-act="closeTest">Testbereich schließen</button>
-    </div>
-  </div>
+      <div class="card">
+        <p class="note" style="margin:0">Reihenfolge der Wochentage noch unbestätigt. Angenommen: Maskenstelle 1 = Sonntag, 2 = Montag … 7 = Samstag (Konstante <span class="mono">DAY_ORDER</span> im Code).</p>
+      </div>
+    </details>
 
-  <p class="foot">Shake:Up Steuerung – nur in Chrome auf Android mit Bluetooth.</p>
+    <p class="foot">Shake:Up Steuerung</p>
+  </main>
 </div>
 
-<nav id="bar" class="bar" aria-label="Hauptaktion"><div class="in" id="barIn"></div></nav>
+<nav id="nav" class="nav" aria-label="Hauptnavigation"><div class="in">
+  <button data-act="tab" data-t="wecker" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M4.5 5.5 7.5 3M19.5 5.5 16.5 3"/></svg>
+    <span>Wecker</span>
+  </button>
+  <button data-act="tab" data-t="einst">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+    <span>Einstellungen</span><i class="badge" id="updBadge" hidden></i>
+  </button>
+</div></nav>
 
 <div id="backdrop" data-act="sheetCancel"></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">

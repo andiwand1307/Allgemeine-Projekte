@@ -77,3 +77,27 @@ export const asciiOf = u8 => Array.from(u8, b => (b >= 32 && b < 127 ? String.fr
 // Achtung: Der Shake:Up meldet seine eigenen Dienste mit einer vom Bluetooth-Standard abweichenden Basis
 // (…-0000-0010-8000-… statt …-0000-1000-8000-…), siehe nRF Connect. Darum diese Basis.
 export const uuid128 = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-0010-8000-00805f9b34fb';
+
+// FF09 (Geräteuhr): 8 Bytes = Jahr (uint16 LE), Monat, Tag, Stunde, Minute, Sekunde, Wochentag (0 = Sonntag)
+export function parseFF09(u8) {
+  if (!u8 || u8.length < 8) return null;
+  const year = u8[0] | (u8[1] << 8);
+  const [month, day, h, m, s, wd] = [u8[2], u8[3], u8[4], u8[5], u8[6], u8[7]];
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || h > 23 || m > 59 || s > 59 || wd > 6) return null;
+  return { year, month, day, h, m, s, weekday: wd, date: new Date(year, month - 1, day, h, m, s) };
+}
+
+// FF04 (vermutet): uint16 LE bei Offset 2 = Weckdauer in s, bei Offset 4 = Schlummerintervall in s
+export function parseFF04(u8) {
+  if (!u8 || u8.length < 6) return null;
+  return { alarmSec: u8[2] | (u8[3] << 8), snoozeSec: u8[4] | (u8[5] << 8) };
+}
+
+// Weckintensität: gültig sind nur 1..5; alles andere (z. B. 0) ist eine Warnung wert
+export const strengthInvalid = v => v != null && !(Number.isInteger(v) && v >= 1 && v <= 5);
+
+// Versionsvergleich per versionCode im Release-Text („versionCode: 42“)
+export function parseVersionCode(body) {
+  const m = /^\s*versionCode:\s*(\d+)\s*$/m.exec(String(body || ''));
+  return m ? +m[1] : null;
+}

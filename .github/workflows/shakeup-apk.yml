@@ -22,6 +22,7 @@ jobs:
         working-directory: shakeup-android
     env:
       VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -79,8 +80,14 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           gh release delete shakeup-latest --yes --cleanup-tag || true
+          {
+            echo "Automatisch gebaut aus ${{ github.sha }} (Build ${{ github.run_number }}). APK herunterladen und installieren – bestehende Installation wird aktualisiert."
+            echo ""
+            echo "versionCode: ${{ github.run_number }}"
+            echo "versionName: 1.0.${{ github.run_number }}"
+          } > release-notes.txt
           gh release create shakeup-latest shakeup-android/dist/Shake-Up.apk \
             --title "Shake:Up (Build ${{ github.run_number }})" \
-            --notes "Automatisch gebaut aus ${{ github.sha }} (Build ${{ github.run_number }}). APK herunterladen und installieren – bestehende Installation wird aktualisiert." \
+            --notes-file release-notes.txt \
             --target "${{ github.sha }}" \
             --latest=false
