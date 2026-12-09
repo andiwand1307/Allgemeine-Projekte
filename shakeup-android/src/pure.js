@@ -74,4 +74,6 @@ export const asciiOf = u8 => Array.from(u8, b => (b >= 32 && b < 127 ? String.fr
 
 
 // 16-Bit-UUID -> volle 128-Bit-UUID (klein geschrieben), wie sie das native Plugin erwartet
-export const uuid128 = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb';
+// Achtung: Der Shake:Up meldet seine eigenen Dienste mit einer vom Bluetooth-Standard abweichenden Basis
+// (…-0000-0010-8000-… statt …-0000-1000-8000-…), siehe nRF Connect. Darum diese Basis.
+export const uuid128 = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-0010-8000-00805f9b34fb';

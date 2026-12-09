@@ -40,7 +40,7 @@ class RealLink {
   }
   get name() { return this.dev.name || 'SHAKE:UP'; }
   static async choose() {
-    const dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'SHAKE' }], optionalServices: [0x00ff, 0x00ee] });
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'SHAKE' }], optionalServices: [uuid128(0x00ff), uuid128(0x00ee)] });
     return new RealLink(dev);
   }
   static async known() {
@@ -72,8 +72,8 @@ class RealLink {
   async getChar(svc, ch) {
     const key = svc + ':' + ch;
     if (this.cache.has(key)) return this.cache.get(key);
-    const s = await this.server.getPrimaryService(svc);
-    const c = await s.getCharacteristic(ch);
+    const s = await this.server.getPrimaryService(typeof svc === 'number' ? uuid128(svc) : svc);
+    const c = await s.getCharacteristic(typeof ch === 'number' ? uuid128(ch) : ch);
     this.cache.set(key, c);
     return c;
   }
