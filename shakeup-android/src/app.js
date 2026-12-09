@@ -164,7 +164,16 @@ class NativeLink {
   }
   static async choose() {
     await NativeLink.ready(true);
-    const dev = await BleClient.requestDevice({ namePrefix: 'SHAKE', optionalServices: [SVC_FF, SVC_EE] });
+    // 1. Das Gerät ist mit dem Handy gekoppelt: direkt aus der Kopplungsliste nehmen.
+    //    Kein Scan nötig – funktioniert auch, wenn der Wecker gerade nicht sichtbar wirbt
+    //    (z. B. weil HT-Connect noch verbunden ist).
+    let dev = null;
+    try {
+      const bonded = await BleClient.getBondedDevices();
+      dev = bonded.find(d => /shake/i.test(d.name || '')) || null;
+    } catch (e) { /* ignorieren, Scan als Rückfall */ }
+    // 2. Sonst: Suche ohne Namensfilter, damit der Wecker auch mit abweichendem Namen erscheint.
+    if (!dev) dev = await BleClient.requestDevice({ optionalServices: [SVC_FF, SVC_EE] });
     await Preferences.set({ key: KEY_DEV, value: dev.deviceId });
     await Preferences.set({ key: KEY_NAME, value: dev.name || 'SHAKE:UP' });
     return new NativeLink(dev.deviceId, dev.name);
