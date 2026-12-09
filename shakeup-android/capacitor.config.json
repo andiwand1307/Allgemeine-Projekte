@@ -2,9 +2,9 @@
   "appId": "de.tietze.shakeup",
   "appName": "Shake:Up",
   "webDir": "www",
-  "backgroundColor": "#0a0f1f",
+  "backgroundColor": "#121110",
   "android": {
-    "backgroundColor": "#0a0f1f"
+    "backgroundColor": "#121110"
   },
   "plugins": {
     "SystemBars": {
