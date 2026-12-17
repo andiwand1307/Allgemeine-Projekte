@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Shake:Up Steuerung als native Android-App (Capacitor)",
   "scripts": {
+    "postinstall": "node scripts/patch-ble.mjs",
     "build": "node build.mjs",
     "test": "node test/pure.test.mjs",
     "sync": "npm run build && cap sync android"

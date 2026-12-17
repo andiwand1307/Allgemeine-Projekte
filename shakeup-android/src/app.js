@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { BleClient } from '@capacitor-community/bluetooth-le';
+import { BleClient, BluetoothLe } from '@capacitor-community/bluetooth-le';
 import { Preferences } from '@capacitor/preferences';
 import { Browser } from '@capacitor/browser';
 import {
@@ -43,8 +43,13 @@ function addLog(dir, label, data) {
 class RealLink {
   constructor(dev) {
     this.dev = dev; this.hooks = {}; this.cache = new Map();
-    this.queue = Promise.resolve(); this.waiter = null; this.server = null;
-    dev.addEventListener('gattserverdisconnected', () => { this.cache.clear(); this.server = null; this.hooks.onDisconnect && this.hooks.onDisconnect(); });
+    this.queue = Promise.resolve(); this.waiter = null; this.server = null; this.lastIo = 0; this.since = 0;
+    dev.addEventListener('gattserverdisconnected', () => {
+      this.cache.clear(); this.server = null;
+      if (this.since) this.hooks.log && this.hooks.log('!', 'Trennung', describeDrop(this, null));
+      this.since = 0;
+      this.hooks.onDisconnect && this.hooks.onDisconnect();
+    });
   }
   get name() { return this.dev.name || 'SHAKE:UP'; }
   static async choose() {
@@ -75,6 +80,7 @@ class RealLink {
     await this.subscribe(0x00ee, 0xee08, 'EE08', v => this.onEE08(v));
     // Abbruch während der Abo-Phase: subscribe() schluckt Fehler -> sonst gälte die Verbindung als hergestellt
     if (!this.dev.gatt.connected) throw new Error('disconnected');
+    this.since = this.lastIo = Date.now();
   }
   disconnect() { try { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* ignorieren */ } }
   async getChar(svc, ch) {
@@ -93,6 +99,7 @@ class RealLink {
       const old = this.listeners.get(label); if (old) old.c.removeEventListener('characteristicvaluechanged', old.h);
       const h = e => {
         const dv = e.target.value;
+        this.lastIo = Date.now();
         fn(new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength)));
       };
       c.addEventListener('characteristicvaluechanged', h);
@@ -105,7 +112,8 @@ class RealLink {
     const c = await this.getChar(svc, ch);
     const dv = await c.readValue();
     const u8 = new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength));
-    this.hooks.log('←', label, u8);
+    this.lastIo = Date.now();
+    if (label) this.hooks.log('←', label, u8);
     return u8;
   }
   async _write(svc, ch, u8, label) {
@@ -114,6 +122,7 @@ class RealLink {
     // Original-App nutzt ausschließlich ATT Write Request (mit Antwort) – kein Fallback auf Write Command,
     // sonst könnten lange Befehle abgeschnitten beim Gerät landen.
     if (c.writeValueWithResponse) await c.writeValueWithResponse(u8); else await c.writeValue(u8);
+    this.lastIo = Date.now();
   }
   read(svc, ch, label) { return this.enqueue(() => this._read(svc, ch, label)); }
   write(svc, ch, u8, label) { return this.enqueue(() => this._write(svc, ch, u8, label)); }
@@ -127,6 +136,8 @@ class RealLink {
   // ---- Schnittstelle (identisch zu MockLink) ----
   // FF03 liefert 2 Bytes, z. B. 01 64 -> Prozent steht im zweiten Byte (0x64 = 100), wie im FF11-Frame ff 03 cd 01 64
   async readBattery() { const v = await this.read(0x00ff, 0xff03, 'FF03 Akku'); return v.length >= 2 ? v[1] : v[0]; }
+  // Lebenszeichen: FF03 still lesen (ohne Log), damit der Wecker die Verbindung nicht wegen Leerlauf trennt
+  async ping() { const v = await this.read(0x00ff, 0xff03, null); return v.length >= 2 ? v[1] : v[0]; }
   async readStrength() { return (await this.read(0x00ff, 0xff06, 'FF06 Stärke'))[0]; }
   writeStrength(v) { return this.write(0x00ff, 0xff06, new Uint8Array([v]), 'FF06 Stärke'); }
   vibrate(on) { return this.write(0x00ff, 0xff07, new Uint8Array([on ? 0xff : 0x00]), 'FF07 Test'); }
@@ -147,6 +158,18 @@ class RealLink {
   }
 }
 
+/* Trennungsgrund für das Log: GATT-Status (nur nativ), Leerlauf seit letzter Übertragung, Verbindungsdauer */
+function describeDrop(link, info) {
+  const now = Date.now(), sec = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+  const parts = [];
+  if (info && typeof info.status === 'number' && info.status >= 0) parts.push(`Status ${info.status} (${info.statusName || '?'})`);
+  else parts.push('Status unbekannt');
+  if (link.lastIo) parts.push(`${sec(now - link.lastIo)} nach letzter Übertragung`);
+  if (link.since) parts.push(`Verbindung bestand ${sec(now - link.since)}`);
+  parts.push(document.hidden ? 'App im Hintergrund' : 'App im Vordergrund');
+  return parts.join(' · ');
+}
+
 /* ---------- BLE-Schicht (nativ, Capacitor) ----------
    Gleiche Schnittstelle wie RealLink. Das Gerät ist bereits mit dem Handy gekoppelt (gebondet) –
    wir rufen bewusst KEIN createBond auf. Die gespeicherte Geräte-ID (MAC) erlaubt direktes Verbinden
@@ -160,6 +183,7 @@ class NativeLink {
   constructor(id, name) {
     this.id = id; this.devName = name || 'SHAKE:UP'; this.hooks = {}; this.queue = Promise.resolve();
     this.waiter = null; this.mtu = null; this.epoch = 0; this.up = false;
+    this.lastIo = 0; this.since = 0; this.discSub = null;
   }
   get name() { return this.devName; }
   static async ready(askEnable) {
@@ -198,13 +222,21 @@ class NativeLink {
   async connect() {
     await NativeLink.ready(false);
     const ep = ++this.epoch; this.up = false;
+    // Zusätzlicher Listener auf dasselbe Ereignis: liefert den GATT-Status der Trennung (gepatchtes Plugin, scripts/patch-ble.mjs)
+    try { if (this.discSub) await this.discSub.remove(); } catch (e) { /* ignorieren */ }
+    try {
+      this.discSub = await BluetoothLe.addListener('disconnected|' + this.id, info => {
+        if (this.since && this.hooks.log) this.hooks.log('!', 'Trennung', describeDrop(this, info));
+        this.since = 0;
+      });
+    } catch (e) { this.discSub = null; }
     await BleClient.connect(this.id, () => {
       if (ep !== this.epoch || !this.up) return;   // alter oder noch laufender Verbindungsversuch: Fehler meldet connect() selbst
       this.up = false; this.epoch++;
       const w = this.waiter; if (w) { clearTimeout(w.deadline); clearTimeout(w.timer); this.waiter = null; w.reject(new Error('disconnected')); }
       this.hooks.onDisconnect && this.hooks.onDisconnect();
     }, { timeout: 15000 });
-    this.up = true;
+    this.up = true; this.since = this.lastIo = Date.now();
     try { this.mtu = await BleClient.getMtu(this.id); this.hooks.log('·', 'MTU', String(this.mtu)); } catch (e) { this.mtu = null; }
     await this.ensureServices(ep);
     await this.subscribe(SVC_FF, uuid128(0xff11), 'FF11', v => this.hooks.log('←', 'FF11 notify', v));
@@ -233,19 +265,21 @@ class NativeLink {
   disconnect() { this.epoch++; this.up = false; BleClient.disconnect(this.id).catch(() => {}); }
   async subscribe(svc, ch, label, fn) {
     try {
-      await BleClient.startNotifications(this.id, svc, ch, dv => fn(u8Of(dv)));
+      await BleClient.startNotifications(this.id, svc, ch, dv => { this.lastIo = Date.now(); fn(u8Of(dv)); });
       this.hooks.log('·', label, 'notifications on');
     } catch (e) { this.hooks.log('!', label, 'subscribe failed: ' + (e.message || e)); }
   }
   async _read(svc, ch, label) {
     const u8 = u8Of(await BleClient.read(this.id, svc, ch, { timeout: 8000 }));
-    this.hooks.log('←', label, u8);
+    this.lastIo = Date.now();
+    if (label) this.hooks.log('←', label, u8);
     return u8;
   }
   async _write(svc, ch, u8, label) {
     this.hooks.log('→', label, u8);
     // Immer ATT Write Request (mit Antwort), nie writeWithoutResponse – wie die Original-App.
     await BleClient.write(this.id, svc, ch, new DataView(u8.buffer, u8.byteOffset, u8.byteLength), { timeout: 8000 });
+    this.lastIo = Date.now();
   }
   read(svc, ch, label) { return this.enqueue(() => this._read(svc, ch, label)); }
   write(svc, ch, u8, label) { return this.enqueue(() => this._write(svc, ch, u8, label)); }
@@ -258,6 +292,7 @@ class NativeLink {
   }
   // ---- Schnittstelle (identisch zu RealLink/MockLink) ----
   async readBattery() { const v = await this.read(SVC_FF, uuid128(0xff03), 'FF03 Akku'); return v.length >= 2 ? v[1] : v[0]; }
+  async ping() { const v = await this.read(SVC_FF, uuid128(0xff03), null); return v.length >= 2 ? v[1] : v[0]; }
   async readStrength() { return (await this.read(SVC_FF, uuid128(0xff06), 'FF06 Stärke'))[0]; }
   writeStrength(v) { return this.write(SVC_FF, uuid128(0xff06), new Uint8Array([v]), 'FF06 Stärke'); }
   vibrate(on) { return this.write(SVC_FF, uuid128(0xff07), new Uint8Array([on ? 0xff : 0x00]), 'FF07 Test'); }
@@ -293,6 +328,7 @@ class MockLink {
   async connect() { await sleep(600); this.hooks.log('←', 'FF11 notify', new Uint8Array([0xff, 0x03, 0xcd, 0x01, 0x64, 0x00, 0xed, 0xed])); }
   disconnect() {}
   async readBattery() { await sleep(60); return this.battery; }
+  async ping() { await sleep(20); return this.battery; }
   async readStrength() { await sleep(60); return this.strength; }
   async writeStrength(v) { await sleep(80); this.strength = v; this.hooks.log('→', 'FF06 Stärke', new Uint8Array([v])); }
   async vibrate(on) { await sleep(50); this.hooks.log('→', 'FF07 Test', new Uint8Array([on ? 0xff : 0])); }
@@ -332,7 +368,8 @@ class MockLink {
 const S = {
   link: null, state: 'disconnected', demo: false, manual: false, tok: 0, retry: 0,
   alarms: [], battery: null, strength: null, deviceId: null, snooze: null, snoozeSrc: null, clockSync: null, devClock: null, tab: 'wecker', upd: { latest: null, checking: false, msg: '' },
-  edit: null, saving: false, testTimer: null, testEnd: 0, poll: null, rt: null, unk: new Map()
+  edit: null, saving: false, testTimer: null, testEnd: 0, poll: null, rt: null, unk: new Map(),
+  alarmsAt: 0, alarmsKey: null, hiddenAt: 0
 };
 try { const v = parseInt(localStorage.getItem('shakeup.snooze'), 10); if (v > 0) { S.snooze = v; S.snoozeSrc = 'app'; } } catch (e) { /* ignorieren */ }
 try { const t = localStorage.getItem('shakeup.tab'); if (t === 'wecker' || t === 'einst') S.tab = t; } catch (e) { /* ignorieren */ }
@@ -377,6 +414,7 @@ async function connectWith(link, opts = {}) {
     await link.connect();
   } catch (e) {
     if (tok !== S.tok) return false;
+    addLog('!', 'Verbinden', String((e && e.message) || e));
     setState('disconnected');
     if (!opts.silent) toast(friendly(e, 'Verbindung fehlgeschlagen') + ' Tippe erneut auf Verbinden.', 'err', 6000);
     if (!S.demo && !NATIVE) { S.dropLink = true; }   // nativ: gespeicherte Geräte-ID behalten
@@ -385,13 +423,41 @@ async function connectWith(link, opts = {}) {
   if (tok !== S.tok) { link.disconnect(); return false; }
   S.dropLink = false; S.retry = 0;
   setState('connected');
-  await initDevice();
+  await initDevice({ quick: !!opts.quick });
   return true;
 }
 
-async function initDevice() {
+const KEEPALIVE_MS = 8000;              // Wecker trennt nach ca. 15–20 s ohne Verkehr (Log 13.12.2026)
+const KEEPALIVE_BG_MS = 2 * 60 * 1000;   // im Hintergrund noch so lange halten, danach darf die Verbindung fallen
+const ALARM_CACHE_MS = 30 * 60 * 1000;   // beim automatischen Wiederverbinden Wecker nicht neu lesen, wenn jünger
+const linkKey = l => (l && (l.id || l.name)) || null;
+
+async function keepAlive() {
+  const L = S.link;
+  if (S.state !== 'connected' || !L || !L.ping) return;
+  if (document.hidden && S.hiddenAt && Date.now() - S.hiddenAt > KEEPALIVE_BG_MS) return;
+  if (L.lastIo && Date.now() - L.lastIo < KEEPALIVE_MS - 1000) return;   // es lief gerade ohnehin Verkehr
+  try {
+    const b = await L.ping();
+    if (S.link === L && b !== S.battery) { S.battery = b; render(); }
+  } catch (e) { /* Trennung meldet der Disconnect-Callback */ }
+}
+
+async function initDevice(opts = {}) {
   const L = S.link; let failed = 0;
+  const cacheAge = S.alarmsAt ? Date.now() - S.alarmsAt : Infinity;
+  const useCache = opts.quick && S.alarmsKey === linkKey(L) && cacheAge < ALARM_CACHE_MS;
   const step = async fn => { try { await fn(); } catch (e) { failed++; addLog('!', 'init', e.message || e); } };
+  // Sicherheitsnetz: eine Probevibration, deren „Aus“ nie ankam (Abbruch, Hintergrund), hier sicher beenden
+  await step(async () => { await L.vibrate(false); try { localStorage.removeItem('shakeup.vibOn'); } catch (e) { /* ignorieren */ } });
+  // Diagnose: Geräteuhr VOR dem Stellen lesen – zeigt, ob sie nach dem Einschalten auf eine Standardzeit springt
+  await step(async () => {
+    const c = parseFF09(await L.readRaw(0xff09));
+    if (c) {
+      const diff = Math.round((c.date - new Date()) / 60000);
+      addLog(Math.abs(diff) >= 2 ? '!' : '·', 'Geräteuhr', `vor dem Stellen ${pad(c.day)}.${pad(c.month)}.${c.year} ${pad(c.h)}:${pad(c.m)}:${pad(c.s)} (Abweichung ${diff} Min.)`);
+    }
+  });
   await step(async () => { await L.writeClock(new Date()); S.clockSync = new Date(); });
   await step(async () => { S.battery = await L.readBattery(); render(); });
   await step(async () => { S.strength = await L.readStrength(); render(); });
@@ -401,13 +467,14 @@ async function initDevice() {
     if (f && f.snoozeSec >= 60 && f.snoozeSec <= 3600) { S.snooze = f.snoozeSec; S.snoozeSrc = 'device'; render(); }
   });
   await step(readDeviceClock);
-  await step(async () => { S.deviceId = await L.readDeviceId(); render(); });
-  await step(loadAlarms);
+  if (useCache) {
+    addLog('·', 'Wecker', `aus Zwischenspeicher (vor ${Math.round(cacheAge / 60000)} Min. gelesen)`);
+  } else {
+    await step(async () => { S.deviceId = await L.readDeviceId(); render(); });
+    await step(loadAlarms);
+  }
   clearInterval(S.poll);
-  S.poll = setInterval(async () => {
-    if (S.state !== 'connected') return;
-    try { S.battery = await S.link.readBattery(); render(); } catch (e) { /* still */ }
-  }, 60000);
+  S.poll = setInterval(keepAlive, KEEPALIVE_MS / 2);
   render();
   if (failed) toast('Einige Werte konnten nicht gelesen werden. Details unter „Für Tüftler“.', 'err', 5000);
 }
@@ -428,6 +495,7 @@ async function loadAlarms() {
     if (i === 0) { S.alarms = [...bySlot.values()].sort((a, b) => a.slot - b.slot); render(); }
   }
   S.alarms = [...bySlot.values()].sort((a, b) => a.slot - b.slot);
+  S.alarmsAt = Date.now(); S.alarmsKey = linkKey(S.link);
   render();
 }
 
@@ -436,7 +504,10 @@ function onLinkDisconnect() {
   if (S.testTimer) { clearInterval(S.testTimer); S.testTimer = null; }
   if (S.state === 'disconnected') return;
   setState('disconnected');
-  if (!S.manual && !S.demo) { toast('Verbindung getrennt.', 'err'); scheduleReconnect(); }
+  if (!S.manual && !S.demo) {
+    if (!document.hidden) toast('Verbindung getrennt.', 'err');
+    scheduleReconnect();
+  }
 }
 
 const RETRY_DELAYS = NATIVE ? [1000, 2500, 5000, 8000, 12000] : [1500, 4000, 8000];
@@ -447,11 +518,12 @@ function scheduleReconnect() {
     return;
   }
   const delay = RETRY_DELAYS[S.retry]; S.retry++;
+  addLog('·', 'Verbindung', `neuer Versuch in ${delay / 1000} s (${S.retry}/${RETRY_DELAYS.length})`);
   clearTimeout(S.rt);
   S.rt = setTimeout(async () => {
     if (S.state !== 'disconnected' || document.hidden || S.manual) return;
-    const ok = await connectWith(S.link, { silent: true, wait: true });
-    if (ok) toast('Wieder verbunden.');
+    const ok = await connectWith(S.link, { silent: true, wait: true, quick: true });
+    if (ok && !document.hidden) toast('Wieder verbunden.');
     else if (S.link) { S.dropLink = false; scheduleReconnect(); }
   }, delay);
 }
@@ -474,7 +546,16 @@ async function startDemo() {
   await connectWith(new MockLink());
 }
 
-function onDisconnectClick() {
+// Läuft gerade eine Probevibration, vor dem Trennen das „Aus“ senden (höchstens 1,5 s warten)
+async function stopVibBeforeDrop() {
+  if (!S.testTimer || S.state !== 'connected' || !S.link) { stopTestLocal(); return; }
+  stopTestLocal();
+  try { await Promise.race([S.link.vibrate(false), sleep(1500)]); } catch (e) { /* ignorieren */ }
+}
+async function onDisconnectClick() {
+  await stopVibBeforeDrop();
+  if (S.link && !S.demo && S.state !== 'disconnected') addLog('·', 'Verbindung', 'manuell getrennt');
+  if (S.link) S.link.since = 0;   // eigene Trennung nicht als Abbruch werten
   S.manual = true; clearTimeout(S.rt); S.tok++;
   stopTestLocal();
   try { S.link && S.link.disconnect(); } catch (e) {}
@@ -531,7 +612,7 @@ async function setClockNow() {
 }
 async function reconnectNow() {
   if (S.demo) return;
-  if (S.state !== 'disconnected') { S.manual = true; clearTimeout(S.rt); S.tok++; stopTestLocal(); try { S.link && S.link.disconnect(); } catch (e) {} setState('disconnected'); await sleep(400); }
+  if (S.state !== 'disconnected') { await stopVibBeforeDrop(); S.manual = true; clearTimeout(S.rt); S.tok++; stopTestLocal(); try { S.link && S.link.disconnect(); } catch (e) {} setState('disconnected'); await sleep(400); }
   await onConnect();
 }
 
@@ -580,9 +661,16 @@ async function downloadUpdate() {
 
 /* Probevibration */
 async function startTest() {
-  if (!needConn() || S.testTimer) return;
+  if (!needConn() || S.testTimer || S.testStarting) return;   // Doppeltipp abfangen
+  S.testStarting = true;
+  try { localStorage.setItem('shakeup.vibOn', '1'); } catch (e) { /* ignorieren */ }
   const ok = await guard('Probevibration', async () => { await S.link.vibrate(true); return true; });
-  if (!ok) return;
+  S.testStarting = false;
+  if (!ok) {
+    // Schreiben gemeldet als Fehler, kann aber trotzdem angekommen sein -> vorsichtshalber ausschalten
+    if (S.state === 'connected') { try { await S.link.vibrate(false); } catch (e) { /* ignorieren */ } }
+    return;
+  }
   S.testEnd = Date.now() + 3000;
   S.testTimer = setInterval(() => { if (Date.now() >= S.testEnd) stopTest(); else renderVibTest(); }, 200);
   renderVibTest();
@@ -590,7 +678,18 @@ async function startTest() {
 function stopTestLocal() { clearInterval(S.testTimer); S.testTimer = null; renderVibTest(); }
 async function stopTest() {
   stopTestLocal();
-  if (S.state === 'connected') await guard('Vibration stoppen', async () => { await S.link.vibrate(false); });
+  if (S.state === 'connected') {
+    const ok = await guard('Vibration stoppen', async () => { await S.link.vibrate(false); return true; });
+    if (ok) { try { localStorage.removeItem('shakeup.vibOn'); } catch (e) { /* ignorieren */ } }
+  }
+}
+
+// Notaus: FF07 = 00 senden, auch wenn die App selbst keine Probevibration gestartet hat
+async function vibOffNow() {
+  if (!needConn()) return;
+  stopTestLocal();
+  const ok = await guard('Vibration aus', async () => { await S.link.vibrate(false); return true; });
+  if (ok) { try { localStorage.removeItem('shakeup.vibOn'); } catch (e) { /* ignorieren */ } toast('Aus-Befehl gesendet.'); }
 }
 
 /* Bearbeiten-Sheet */
@@ -679,7 +778,7 @@ async function forgetDevice() {
   if (!NATIVE) return;
   onDisconnectClick();
   try { await NativeLink.forget(); } catch (e) { /* ignorieren */ }
-  S.link = null; S.dropLink = false;
+  S.link = null; S.dropLink = false; S.alarmsAt = 0; S.alarmsKey = null;
   render();
   toast('Gerät vergessen. Tippe auf Verbinden, um ein Gerät zu wählen.');
 }
@@ -753,7 +852,9 @@ function renderVibTest() {
     const left = Math.max(0, Math.ceil((S.testEnd - Date.now()) / 1000));
     el.innerHTML = `<div class="count" role="status"><span>Vibriert …</span><strong>noch ${left} s</strong></div><button class="btn danger block" data-act="stopTest">Stopp</button>`;
   } else {
-    el.innerHTML = `<button class="btn primary block" data-act="startTest" ${S.state === 'connected' ? '' : 'disabled'}>Probevibration</button>`;
+    const dis = S.state === 'connected' ? '' : 'disabled';
+    el.innerHTML = `<button class="btn primary block" data-act="startTest" ${dis}>Probevibration</button>` +
+      `<button class="btn block" style="margin-top:10px" data-act="vibOff" ${dis}>Vibration sofort aus</button>`;
   }
 }
 
@@ -831,6 +932,7 @@ document.addEventListener('click', e => {
     case 'snooze': setSnooze(+d.m); break;
     case 'startTest': startTest(); break;
     case 'stopTest': stopTest(); break;
+    case 'vibOff': vibOffNow(); break;
     case 'sheetCancel': closeSheet(); break;
     case 'sheetSave': saveSheet(); break;
     case 'sheetOn': if (S.edit) { S.edit.on = !S.edit.on; renderSheet(); } break;
@@ -850,9 +952,15 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.edit) closeSheet(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (S.testTimer) stopTest(); return; }
+  addLog('·', 'App', document.hidden ? 'im Hintergrund' : 'im Vordergrund');
+  if (document.hidden) { S.hiddenAt = Date.now(); if (S.testTimer) stopTest(); return; }
+  S.hiddenAt = 0;
   render();
-  if (S.state === 'disconnected' && S.link && !S.manual && !S.demo) { S.retry = 0; scheduleReconnect(); }
+  if (S.state === 'disconnected' && S.link && !S.manual && !S.demo) {
+    // direkt wiederverbinden, Wecker aus dem Zwischenspeicher
+    S.retry = 0; clearTimeout(S.rt);
+    connectWith(S.link, { silent: true, quick: true }).then(ok => { if (!ok && S.state === 'disconnected' && !S.manual) scheduleReconnect(); });
+  }
   else if (NATIVE && S.state === 'connected' && !S.demo && S.link) {
     // Nach Rückkehr in die App prüfen, ob die Verbindung noch lebt (Android meldet Abbrüche im Hintergrund nicht immer)
     const L = S.link;
