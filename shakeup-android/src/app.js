@@ -448,6 +448,16 @@ async function initDevice(opts = {}) {
   const cacheAge = S.alarmsAt ? Date.now() - S.alarmsAt : Infinity;
   const useCache = opts.quick && S.alarmsKey === linkKey(L) && cacheAge < ALARM_CACHE_MS;
   const step = async fn => { try { await fn(); } catch (e) { failed++; addLog('!', 'init', e.message || e); } };
+  // Sicherheitsnetz: eine Probevibration, deren „Aus“ nie ankam (Abbruch, Hintergrund), hier sicher beenden
+  await step(async () => { await L.vibrate(false); try { localStorage.removeItem('shakeup.vibOn'); } catch (e) { /* ignorieren */ } });
+  // Diagnose: Geräteuhr VOR dem Stellen lesen – zeigt, ob sie nach dem Einschalten auf eine Standardzeit springt
+  await step(async () => {
+    const c = parseFF09(await L.readRaw(0xff09));
+    if (c) {
+      const diff = Math.round((c.date - new Date()) / 60000);
+      addLog(Math.abs(diff) >= 2 ? '!' : '·', 'Geräteuhr', `vor dem Stellen ${pad(c.day)}.${pad(c.month)}.${c.year} ${pad(c.h)}:${pad(c.m)}:${pad(c.s)} (Abweichung ${diff} Min.)`);
+    }
+  });
   await step(async () => { await L.writeClock(new Date()); S.clockSync = new Date(); });
   await step(async () => { S.battery = await L.readBattery(); render(); });
   await step(async () => { S.strength = await L.readStrength(); render(); });
@@ -536,7 +546,14 @@ async function startDemo() {
   await connectWith(new MockLink());
 }
 
-function onDisconnectClick() {
+// Läuft gerade eine Probevibration, vor dem Trennen das „Aus“ senden (höchstens 1,5 s warten)
+async function stopVibBeforeDrop() {
+  if (!S.testTimer || S.state !== 'connected' || !S.link) { stopTestLocal(); return; }
+  stopTestLocal();
+  try { await Promise.race([S.link.vibrate(false), sleep(1500)]); } catch (e) { /* ignorieren */ }
+}
+async function onDisconnectClick() {
+  await stopVibBeforeDrop();
   if (S.link && !S.demo && S.state !== 'disconnected') addLog('·', 'Verbindung', 'manuell getrennt');
   if (S.link) S.link.since = 0;   // eigene Trennung nicht als Abbruch werten
   S.manual = true; clearTimeout(S.rt); S.tok++;
@@ -595,7 +612,7 @@ async function setClockNow() {
 }
 async function reconnectNow() {
   if (S.demo) return;
-  if (S.state !== 'disconnected') { S.manual = true; clearTimeout(S.rt); S.tok++; stopTestLocal(); try { S.link && S.link.disconnect(); } catch (e) {} setState('disconnected'); await sleep(400); }
+  if (S.state !== 'disconnected') { await stopVibBeforeDrop(); S.manual = true; clearTimeout(S.rt); S.tok++; stopTestLocal(); try { S.link && S.link.disconnect(); } catch (e) {} setState('disconnected'); await sleep(400); }
   await onConnect();
 }
 
@@ -644,9 +661,16 @@ async function downloadUpdate() {
 
 /* Probevibration */
 async function startTest() {
-  if (!needConn() || S.testTimer) return;
+  if (!needConn() || S.testTimer || S.testStarting) return;   // Doppeltipp abfangen
+  S.testStarting = true;
+  try { localStorage.setItem('shakeup.vibOn', '1'); } catch (e) { /* ignorieren */ }
   const ok = await guard('Probevibration', async () => { await S.link.vibrate(true); return true; });
-  if (!ok) return;
+  S.testStarting = false;
+  if (!ok) {
+    // Schreiben gemeldet als Fehler, kann aber trotzdem angekommen sein -> vorsichtshalber ausschalten
+    if (S.state === 'connected') { try { await S.link.vibrate(false); } catch (e) { /* ignorieren */ } }
+    return;
+  }
   S.testEnd = Date.now() + 3000;
   S.testTimer = setInterval(() => { if (Date.now() >= S.testEnd) stopTest(); else renderVibTest(); }, 200);
   renderVibTest();
@@ -654,7 +678,18 @@ async function startTest() {
 function stopTestLocal() { clearInterval(S.testTimer); S.testTimer = null; renderVibTest(); }
 async function stopTest() {
   stopTestLocal();
-  if (S.state === 'connected') await guard('Vibration stoppen', async () => { await S.link.vibrate(false); });
+  if (S.state === 'connected') {
+    const ok = await guard('Vibration stoppen', async () => { await S.link.vibrate(false); return true; });
+    if (ok) { try { localStorage.removeItem('shakeup.vibOn'); } catch (e) { /* ignorieren */ } }
+  }
+}
+
+// Notaus: FF07 = 00 senden, auch wenn die App selbst keine Probevibration gestartet hat
+async function vibOffNow() {
+  if (!needConn()) return;
+  stopTestLocal();
+  const ok = await guard('Vibration aus', async () => { await S.link.vibrate(false); return true; });
+  if (ok) { try { localStorage.removeItem('shakeup.vibOn'); } catch (e) { /* ignorieren */ } toast('Aus-Befehl gesendet.'); }
 }
 
 /* Bearbeiten-Sheet */
@@ -817,7 +852,9 @@ function renderVibTest() {
     const left = Math.max(0, Math.ceil((S.testEnd - Date.now()) / 1000));
     el.innerHTML = `<div class="count" role="status"><span>Vibriert …</span><strong>noch ${left} s</strong></div><button class="btn danger block" data-act="stopTest">Stopp</button>`;
   } else {
-    el.innerHTML = `<button class="btn primary block" data-act="startTest" ${S.state === 'connected' ? '' : 'disabled'}>Probevibration</button>`;
+    const dis = S.state === 'connected' ? '' : 'disabled';
+    el.innerHTML = `<button class="btn primary block" data-act="startTest" ${dis}>Probevibration</button>` +
+      `<button class="btn block" style="margin-top:10px" data-act="vibOff" ${dis}>Vibration sofort aus</button>`;
   }
 }
 
@@ -895,6 +932,7 @@ document.addEventListener('click', e => {
     case 'snooze': setSnooze(+d.m); break;
     case 'startTest': startTest(); break;
     case 'stopTest': stopTest(); break;
+    case 'vibOff': vibOffNow(); break;
     case 'sheetCancel': closeSheet(); break;
     case 'sheetSave': saveSheet(); break;
     case 'sheetOn': if (S.edit) { S.edit.on = !S.edit.on; renderSheet(); } break;
